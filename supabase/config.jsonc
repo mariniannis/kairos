@@ -1,0 +1,28 @@
+{
+  // Setările proiectului online: `npx supabase config push`. Valorile env(...) se dau la rulare, nu stau aici.
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "kairos",
+  "auth": {
+    "enabled": true,
+    "site_url": "env(APP_ORIGIN)",
+    "additional_redirect_urls": ["env(APP_ORIGIN)", "http://localhost:5173"],
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "enable_manual_linking": true, // legarea contului Google la un cont cu parolă
+    "minimum_password_length": 12,
+    "email": {
+      "enabled": true,
+      "double_confirm_changes": true,
+      "enable_confirmations": true,
+      "secure_password_change": true,
+      "otp_expiry": 3600
+    }
+  },
+  // Funcțiile verifică singure cine le cheamă (cont sau secret), inclusiv originea.
+  "functions": {
+    "username-login": { "verify_jwt": false },
+    "kai": { "verify_jwt": false },
+    "moodle": { "verify_jwt": false },
+    "remind": { "verify_jwt": false }
+  }
+}

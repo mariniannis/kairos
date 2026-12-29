@@ -1,0 +1,30 @@
+@import './fonts.css';
+
+:root {
+  --bg: #0C0D11; --s1: #15171D; --s2: #1D2027; --line: #2A2D36;
+  --tx: #F4F5F7; --mu: #A4AAB7; --btn: #F4F5F7; --btnTx: #0C0D11;
+  --kai: #FFC83D; --kaiD: #D99A00; --ok: #4ADE80; --okBg: rgba(74, 222, 128, .13);
+  --bad: #FF6B6D; --badBg: rgba(255, 107, 109, .14);
+  --kaiG: #FFC83D; --kaiBody: #FFC83D; --kaiEdge: #D99A00; /* corpul lui Kai: același în ambele teme */
+  --t0: #FF8A3D; --t1: #9B8CFF; --t2: #4EC3FF; --t3: #A6E35A;
+  --t0x: #FFA66B; --t1x: #B6ABFF; --t2x: #86D6FF; --t3x: #C2EC8A;
+  --mint: #3DDCB0; --trk: rgba(255, 255, 255, .08); --ov: rgba(4, 5, 8, .72); --focus: #FFC83D;
+  --r-card: 28px; --r-ctl: 16px; --r-in: 12px;
+  --f-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --f-ui: 'Geist Variable', system-ui, sans-serif;
+  --f-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --ease: cubic-bezier(.2, .9, .3, 1);
+  --ease-sheet: cubic-bezier(.32, .72, 0, 1);
+  --spring: cubic-bezier(.3, 1.6, .5, 1);
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #F3F3EF; --s1: #FFFFFF; --s2: #ECECE7; --line: #DEDED8;
+  --tx: #15161B; --mu: #575C68; --btn: #15161B; --btnTx: #FFFFFF;
+  --kai: #E0A800; --kaiD: #A87700; --ok: #126B33; --okBg: rgba(18, 107, 51, .1);
+  --bad: #C42B2E; --badBg: rgba(196, 43, 46, .1);
+  --kaiG: #A87700; --t0: #C2560A; --t1: #5846D8; --t2: #0A6FA8; --t3: #4A8A10; /* ≥3:1 pe alb pentru inele, bare și puncte */
+  --t0x: #B4520F; --t1x: #5846D8; --t2x: #0A6798; --t3x: #3D740D;
+  --mint: #0E9C78; --trk: rgba(0, 0, 0, .07); --ov: rgba(20, 20, 24, .45); --focus: #A87700;
+  color-scheme: light;
+}
