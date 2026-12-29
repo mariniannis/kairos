@@ -25,9 +25,8 @@ jobs:
     steps:
       - name: Trezește serverul
         env:
-          URL: ${{ vars.SUPABASE_URL }}
-          KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          URL: https://gensbbprrfdoskzqknka.supabase.co
+          KEY: sb_publishable_P0snveR8INt4FmouohCcLQ_zfmbNhum # cheia publică, aceeași din aplicație
         run: |
-          [ -z "$URL" ] && exit 0
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{}')
           echo "Răspuns: $code"; [ "$code" = 200 ]

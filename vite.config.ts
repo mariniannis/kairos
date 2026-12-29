@@ -18,6 +18,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => ({
+  envDir: process.env.VITEST ? 'src' : '.', // testele rulează mereu fără .env.local, deci niciodată pe serverul real
   plugins: [
     react(),
     headers(mode),

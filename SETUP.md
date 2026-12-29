@@ -40,7 +40,7 @@ npx wrangler deploy
 Adresa e `https://kairos.<subdomeniu>.workers.dev`. Ca să se publice singură la fiecare modificare: Cloudflare → Workers → `kairos` → Settings → Builds → leagă depozitul GitHub,
 cu `npm run build`, `npx wrangler deploy` și cele două variabile `VITE_` de mai sus.
 
-În GitHub → Settings → Actions → Variables pune `SUPABASE_URL` și `SUPABASE_ANON_KEY`: la două zile, o cerere mică ține proiectul gratuit treaz (Supabase îl oprește după o săptămână fără trafic). Dacă faci depozitul public, GitHub oprește cererea după 60 de zile fără modificări; o repornești din Actions.
+GitHub Actions (`.github/workflows/ci.yml`): la două zile, o cerere mică ține proiectul gratuit treaz (Supabase îl oprește după o săptămână fără trafic). Dacă faci depozitul public, GitHub oprește cererea după 60 de zile fără modificări; o repornești din Actions.
 
 **Obligatoriu după ce ți-ai creat contul:** pune `"enable_signup": false` în `supabase/config.jsonc` și rulează din nou `npx supabase config push`. Altfel, oricine își poate face cont și îți poate umple baza de date gratuită.
 Serverul de email inclus în Supabase trimite doar câteva mesaje pe oră și doar către adresele din echipa proiectului: folosește adresa cu care ți-ai făcut contul Supabase.
@@ -100,7 +100,7 @@ Trei variante, de la cea mai simplă:
 
 ## Linkurile din email (resetare parolă, confirmare)
 
-În Authentication → Email Templates, folosește `token_hash`, ca linkul să meargă și dacă iPhone-ul îl deschide în alt browser:
+Linkurile standard Supabase merg, inclusiv când iPhone-ul le deschide în Safari. Textul lor se poate schimba doar cu SMTP propriu sau plan plătit; atunci, în Authentication → Email Templates, folosește `token_hash`:
 - Reset password: `<a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery">Alege o parolă nouă</a>`
 - Confirm signup: `<a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=email">Confirmă contul</a>`
 

@@ -111,6 +111,13 @@ function mapSupaErr(e: { message?: string; status?: number; code?: string } | nu
   return new AuthError('UNKNOWN');
 }
 
+/** Sesiunea din linkul standard de resetare (#access_token=…&type=recovery). Orice alt fragment e ignorat. */
+export function recoveryFrom(hash: string) {
+  const q = new URLSearchParams(hash.replace(/^#/, ''));
+  const access_token = q.get('access_token'), refresh_token = q.get('refresh_token');
+  return q.get('type') === 'recovery' && access_token && refresh_token ? { access_token, refresh_token } : null;
+}
+
 export class SupabaseAuth implements Auth {
   remote = true;
   private url: string;
@@ -119,8 +126,11 @@ export class SupabaseAuth implements Auth {
   private session: Session | null = null;
   private recoveryCbs = new Set<() => void>();
   private recovering = false;
+  private fromLink: ReturnType<typeof recoveryFrom>;
   constructor(url: string, key: string) {
     this.url = url; this.key = key;
+    this.fromLink = recoveryFrom(location.hash);
+    if (this.fromLink) history.replaceState(null, '', location.pathname); // tokenul nu rămâne în adresă / istoric
     this.sb = createClient(url, key, { auth: { storage: sessionStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
     this.sb.auth.onAuthStateChange((ev, s) => {
       if (s && gone.has(sidOf(s.access_token))) return;
@@ -131,10 +141,17 @@ export class SupabaseAuth implements Auth {
   }
   private startRecovery() { this.recovering = true; this.recoveryCbs.forEach((cb) => cb()); }
   /**
-   * Linkurile din email folosesc token_hash (nu PKCE): merg și dacă iOS le deschide în Safari,
-   * în alt tab sau pe alt dispozitiv. Șablonul de email e descris în SETUP.md.
+   * Linkurile din email merg și dacă iOS le deschide în Safari, în alt tab sau pe alt dispozitiv:
+   * cele standard (planul gratuit) aduc sesiunea în fragment, cele cu șablon propriu (SETUP.md) un token_hash.
    */
   private async consumeEmailLink() {
+    if (this.fromLink) {
+      const s = this.fromLink; this.fromLink = null;
+      const { error } = await this.sb.auth.setSession(s);
+      if (error) throw mapSupaErr(error);
+      this.startRecovery();
+      return;
+    }
     const q = new URLSearchParams(location.search);
     const token_hash = q.get('token_hash'), type = q.get('type');
     if (!token_hash || (type !== 'recovery' && type !== 'email')) return;
@@ -216,7 +233,9 @@ export class SupabaseAuth implements Auth {
     if (error) throw mapSupaErr(error);
   }
   async sendReset(email: string) {
-    const { error } = await this.sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin });
+    // Fără PKCE: linkul PKCE merge doar în browserul care l-a cerut, iar Mail pe iPhone deschide Safari, nu aplicația.
+    const mail = createClient(this.url, this.key, { auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'kairos-reset' } });
+    const { error } = await mail.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin });
     // Răspundem la fel dacă emailul există sau nu (fără enumerare); doar limita de rată e semnalată.
     if (error && (error.status === 429 || /rate/i.test(error.message))) throw new AuthError('RATE');
   }
