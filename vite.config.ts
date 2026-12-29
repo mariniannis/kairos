@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => ({
         globIgnores: ['**/zx-*.js'], // dicționarele de parole (~1,8 MB) nu intră la instalare; se descarcă doar la creare cont
         runtimeCaching: [{ urlPattern: /\/assets\/zx-.*\.js$/, handler: 'CacheFirst', options: { cacheName: 'zx', expiration: { maxEntries: 8 } } }],
         importScripts: ['push-sw.js'],
+        navigateFallbackDenylist: [/^\/(termeni|confidentialitate|cookies)/], // Cloudflare scoate „.html”; la reîncărcare rămâi pe pagina legală
       },
     }),
   ],
