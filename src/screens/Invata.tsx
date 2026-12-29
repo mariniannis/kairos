@@ -52,7 +52,7 @@ export function Invata({ kai, setKai, learn, setLearn }: Props) {
   const upd = (id: string, f: (s: Skill) => Skill) => setKai((k) => ({ ...k, skills: k.skills.map((s) => (s.id === id ? f(s) : s)) }));
 
   return (
-    <main className="page">
+    <main className={`page${skills.length ? '' : ' first'}`}>
       <header className="in" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {skills.length > 0 && <Kai mood="happy" size={56} interactive />}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -69,7 +69,7 @@ export function Invata({ kai, setKai, learn, setLearn }: Props) {
         </div>
       )}
 
-      {skills.map((s, i) => {
+      <div className="cards">{skills.map((s, i) => {
         const p = s.builtin === 'es' ? Math.min(1, WORDS.filter((w) => knows(learn, w.id)).length / WORDS.length) : progress(s);
         const today = (t: number) => dayKeyOf(t) === dayKeyOf(now);
         const next = s.builtin === 'es' ? `Unitatea ${currentUnit(learn) + 1} · ${UNITS[currentUnit(learn)]}` : nextUp(s, now);
@@ -87,8 +87,9 @@ export function Invata({ kai, setKai, learn, setLearn }: Props) {
             </span>
           </button>
         );
-      })}
+      })}</div>
 
+      <div className={`acts${skills.length ? '' : ' mid'}`}>
       <button type="button" className="btn press in" style={{ ['--i' as string]: skills.length + 1 }} onClick={() => setCreating(true)}>
         <Icon d={I.plus} size={20} sw={2.6} /> Învață ceva nou
       </button>
@@ -97,6 +98,7 @@ export function Invata({ kai, setKai, learn, setLearn }: Props) {
           Începe spaniola
         </button>
       )}
+      </div>
 
       {creating && <NewSkill onClose={() => setCreating(false)} onDone={(s) => { setKai((k) => ({ ...k, skills: [...k.skills, s] })); setCreating(false); setOpenId(s.id); }} />}
       {open && <SkillSheet s={open} onClose={() => setOpenId(null)} upd={(f) => upd(open.id, f)} onDelete={() => { const keep = open; setKai((k) => ({ ...k, skills: k.skills.filter((x) => x.id !== keep.id) })); setOpenId(null); toast({ text: `${keep.name}, ștearsă`, actLabel: 'Anulează', act: () => setKai((k) => ({ ...k, skills: [...k.skills.filter((x) => x.id !== keep.id), keep] })), ms: 8000 }); }} />}
@@ -180,6 +182,7 @@ function NewSkill({ onClose, onDone }: { onClose: () => void; onDone: (s: Skill)
             <div className="say"><Kai mood="happy" size={72} /><label className="bubble pop" htmlFor="ns-n">Ce vrei să înveți?</label></div>
             <input id="ns-n" className="field" autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="chitară, statistică, public speaking" />
             <button type="submit" className="btn press" disabled={name.trim().length < 2}>Continuă</button>
+            {remote() && <p className="sub" style={{ margin: 0, fontSize: 13 }}>Planul e scris de un AI. Răspunsurile tale ajung la Anthropic, deci nu scrie nume, date de contact sau detalii despre sănătate.</p>}
           </form>
         )}
         {busy && (
@@ -242,10 +245,11 @@ function SkillSheet({ s, onClose, upd, onDelete }: { s: Skill; onClose: () => vo
   }
 
   return (
-    <Sheet title={s.name} labelId="sk-t" onClose={onClose}>
+    <Sheet title={s.name} labelId="sk-t" onClose={onClose} wide={!!s.plan}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {s.plan?.summary && <p className="sub" style={{ margin: 0 }}>{s.plan.summary}</p>}
 
+        <div className="split"><div>
         {session.length > 0 && (
           <section aria-labelledby="sk-today" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <h3 id="sk-today" className="eyebrow" style={{ margin: 0 }}>Azi · {session.reduce((a, x) => a + x.minutes, 0)} min</h3>
@@ -262,6 +266,7 @@ function SkillSheet({ s, onClose, upd, onDelete }: { s: Skill; onClose: () => vo
         )}
         {busy && <p className="sub" style={{ margin: 0, textAlign: 'center' }} aria-live="polite">Kai reface planul…</p>}
 
+        </div><div>
         {s.plan?.phases.map((ph, pi) => (
           <details key={ph.steps[0]?.id ?? pi} className="card" style={{ padding: '12px 14px' }}>
             <summary style={{ fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -283,6 +288,7 @@ function SkillSheet({ s, onClose, upd, onDelete }: { s: Skill; onClose: () => vo
             </ul>
           </details>
         )}
+        </div></div>
         <button type="button" className="link-btn" style={{ alignSelf: 'center', color: 'var(--bad)' }} onClick={() => setSure(true)}>Șterge abilitatea</button>
       </div>
       {sure && <ConfirmSheet title={`Ștergi „${s.name}”?`} text="Dispar planul și progresul." yes="Șterge" onYes={onDelete} onClose={() => setSure(false)} />}
@@ -404,6 +410,7 @@ function AskKai({ skill, step, onClose }: { skill: string; step: Step; onClose: 
     <Sheet title="Kai" labelId="ak-t" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <p className="sub" style={{ margin: 0 }}>{step.title}</p>
+        <p className="sub" style={{ margin: 0, fontSize: 13 }}>Kai e un AI și poate greși. Ce scrii ajunge la Anthropic, deci fără nume, date de contact sau detalii despre sănătate.</p>
         <div role="log" aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '50dvh', overflowY: 'auto' }}>
           {hist.map((m, k) => (
             <div key={k} style={{ alignSelf: m.role === 'me' ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '10px 14px', borderRadius: 18, background: m.role === 'me' ? 'var(--btn)' : 'var(--s2)', color: m.role === 'me' ? 'var(--btnTx)' : 'var(--tx)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 15, lineHeight: 1.45 }}>{m.text}</div>
@@ -548,6 +555,13 @@ function Lesson({ learn, setLearn, onClose, onAgain }: { learn: LearnState; setL
   }
   const answered = pick !== null;
   const correct = cur && cur.kind !== 'match' && answered && (cur.kind === 'type' ? norm(pick!) === norm(cur.answer) : pick === cur.answer);
+  // 1–4 aleg răspunsul; Enter trece mai departe, fiindcă „Continuă” primește focusul.
+  const opts = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (!opts.current?.closest('[inert]') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && /^[1-9]$/.test(e.key) && !(e.target as Element).closest?.('input') && localStorage.getItem('kairos.keys') !== 'off') opts.current?.querySelectorAll('button')[Number(e.key) - 1]?.click(); };
+    window.addEventListener('keydown', key, true); // în captură: fereastra oprește tastele
+    return () => window.removeEventListener('keydown', key, true);
+  }, []);
   const days = streak(learn.days, useNow(60000));
   const perfect = right === total && !slips;
   const score = right / Math.max(1, total), low = score < 0.5;
@@ -605,12 +619,12 @@ function Lesson({ learn, setLearn, onClose, onAgain }: { learn: LearnState; setL
                   {!answered && <button type="submit" className="btn press" disabled={!typed.trim()}>Verifică</button>}
                 </form>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {cur.options.map((o) => {
+                <div ref={opts} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {cur.options.map((o, n) => {
                     const isAns = o === cur.answer, chosen = o === pick;
                     return <button key={o} type="button" disabled={answered} className={`chip press${answered && chosen && !isAns ? ' miss' : answered && isAns ? ' hit' : ''}`}
                       style={{ minHeight: 56, justifyContent: 'flex-start', padding: '0 16px', borderRadius: 16, fontSize: 17, opacity: answered && !isAns && !chosen ? 0.45 : 1, borderColor: answered && isAns ? 'var(--ok)' : undefined, background: answered && isAns ? 'var(--okBg)' : undefined }}
-                      onClick={() => { if (early()) return; setPick(o); grade(isAns, cur.word.id); if (cur.kind === 'listen' || cur.dir === 'ro-es') say(cur.word.es); }}>{o}</button>;
+                      onClick={() => { if (early()) return; setPick(o); grade(isAns, cur.word.id); if (cur.kind === 'listen' || cur.dir === 'ro-es') say(cur.word.es); }}>{o}{!answered && localStorage.getItem('kairos.keys') !== 'off' && <kbd className="only-d" aria-hidden="true">{n + 1}</kbd>}</button>;
                   })}
                 </div>
               )}

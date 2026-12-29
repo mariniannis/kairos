@@ -105,7 +105,7 @@ export function ToastProvider({ children, bottom }: { children: ReactNode; botto
       <div role="status" aria-live="polite" className="sr-only">{t?.text ?? ''}</div>
       {/* în body, nu în #root: rămâne apăsabil și când o foaie face restul aplicației inert */}
       {t && createPortal(
-        <div key={t.key} className="toast toast-in" style={{ bottom: `calc(env(safe-area-inset-bottom, 0px) + ${bottom}px)` }}>
+        <div key={t.key} className="toast toast-in" style={{ ['--b' as string]: `${bottom}px` }}>
           <span aria-hidden="true">{t.text}</span>
           {t.act && <button type="button" className="press" onClick={() => { t.act?.(); setQ((cur) => cur.slice(1)); }}>{t.actLabel}</button>}
         </div>,
@@ -117,16 +117,18 @@ export function ToastProvider({ children, bottom }: { children: ReactNode; botto
 
 // ---- Foaie de jos (dialog modal): portal în body, restul aplicației devine `inert` (nefocusabil, ascuns
 // pentru cititoare), Tab rămâne în dialog, Escape închide, focusul revine (sau pe butonul +).
+/** Același prag ca în base.css. Pe PC foaia e o fereastră centrată, nu se trage. */
+const DESK = '(min-width: 900px) and (min-height: 500px)';
 const sheetStack: HTMLElement[] = [];
 /** `guard` întors false oprește închiderea (ex. ceri confirmare înainte). */
-export function Sheet({ title, onClose, children, labelId, guard }: { guard?: () => boolean; title: string; onClose: () => void; children: ReactNode; labelId: string }) {
+export function Sheet({ title, onClose, children, labelId, guard, wide, noClose }: { wide?: boolean; /** Cere un răspuns: fără X, Escape sau tras în jos. */ noClose?: boolean; guard?: () => boolean; title: string; onClose: () => void; children: ReactNode; labelId: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
   const closeT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(closeT.current), []);
   // Foaia coboară înainte să dispară (la „reduce motion” dispare direct).
   const close = () => {
-    if (closing || (guard && !guard())) return;
+    if (closing || noClose || (guard && !guard())) return;
     finish();
   };
   const finish = () => {
@@ -149,7 +151,7 @@ export function Sheet({ title, onClose, children, labelId, guard }: { guard?: ()
       const top = sheetStack[sheetStack.length - 1];
       top?.removeAttribute('inert');
       if (!top) { root?.removeAttribute('inert'); document.body.classList.remove('locked-scroll'); }
-      const target = prev && prev.isConnected ? prev : document.querySelector<HTMLElement>('.fab');
+      const target = prev && prev.isConnected ? prev : [...document.querySelectorAll<HTMLElement>('.fab, .side-add, .tab[aria-current]')].find((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed' && getComputedStyle(e).display !== 'none');
       target?.focus?.();
     };
   }, []);
@@ -167,7 +169,7 @@ export function Sheet({ title, onClose, children, labelId, guard }: { guard?: ()
   const from = useRef<number | null>(null);
   const move = (y: number, back = false) => { const s = ref.current?.style; if (s) { s.transition = back ? 'transform .25s var(--ease)' : 'none'; s.transform = y ? `translateY(${y}px)` : ''; } };
   const drag = {
-    onPointerDown: (e: React.PointerEvent) => { if ((e.target as Element).closest('button')) return; from.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); },
+    onPointerDown: (e: React.PointerEvent) => { if ((e.target as Element).closest('button') || noClose || matchMedia(DESK).matches) return; from.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); },
     onPointerMove: (e: React.PointerEvent) => { if (from.current !== null) move(Math.max(0, e.clientY - from.current)); },
     onPointerUp: (e: React.PointerEvent) => { if (from.current === null) return; const far = e.clientY - from.current > 90; from.current = null; if (far && (!guard || guard())) finish(); else move(0, true); },
     onPointerCancel: () => { from.current = null; move(0, true); },
@@ -175,10 +177,10 @@ export function Sheet({ title, onClose, children, labelId, guard }: { guard?: ()
   return createPortal(
     <div className={`overlay${closing ? ' closing' : ''}`} onKeyDown={trap}>
       <div aria-hidden="true" onClick={close} style={{ position: 'absolute', inset: 0 }} />
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={labelId} className="sheet sheet-in">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={labelId} className={`sheet sheet-in${wide ? ' wide' : ''}`}>
         <div className="grab" {...drag} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <h2 id={labelId} className="h2" style={{ minWidth: 0 }}>{title}</h2>
-          <button type="button" data-close className="icon-btn press" aria-label="Închide" onClick={close} style={{ flex: 'none' }}><Icon d={I.x} /></button>
+          {!noClose && <button type="button" data-close className="icon-btn press" aria-label="Închide" onClick={close} style={{ flex: 'none' }}><Icon d={I.x} /></button>}
         </div>
         {children}
       </div>
@@ -195,6 +197,15 @@ export function ConfirmSheet({ title, text, yes, onYes, onClose }: { title: stri
       <button type="button" className="btn press" onClick={onClose}>Renunță</button>
       <button type="button" className="btn danger press" onClick={onYes}>{yes}</button>
     </Sheet>
+  );
+}
+
+/** Legăturile legale, aceleași peste tot. Se deschid separat, ca să nu pierzi ce ai pe ecran. */
+export function Legal() {
+  return (
+    <nav aria-label="Informații legale" className="legal sub">
+      {[['termeni', 'Termeni'], ['confidentialitate', 'Confidențialitate'], ['cookies', 'Cookies']].map(([h, l]) => <a key={h} href={`/${h}.html`} target="_blank" rel="noopener">{l}</a>)}
+    </nav>
   );
 }
 

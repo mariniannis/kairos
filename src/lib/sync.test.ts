@@ -7,6 +7,16 @@ const task = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, tier
 const ids = (x: unknown) => (x as { id: string }[]).map((t) => t.id).sort();
 
 describe('merge3', () => {
+  it('un profil corporal șters (acord retras) nu revine de pe alt dispozitiv', () => {
+    const base = { body: { weight: 70, consent: 5 }, weights: [{ at: 1, kg: 70 }], meals: [] };
+    const edited = { ...base, body: { weight: 71, consent: 5 }, weights: [{ at: 1, kg: 70 }, { at: 2, kg: 71 }] };
+    const gone = { ...base, body: null, weights: [] };
+    expect(merge3(base, edited, gone)).toEqual(gone);
+    expect(merge3(base, gone, edited)).toEqual(gone);
+    expect(merge3(undefined, edited, gone, true)).toEqual(gone); // dispozitiv legat acum
+    const again = { ...edited, body: { weight: 71, consent: 9 } };
+    expect(merge3(base, again, gone)).toMatchObject({ body: { consent: 9 } });
+  });
   it('păstrează adăugările din ambele părți și respectă ștergerile', () => {
     const base = [task('a'), task('b'), task('c')];
     expect(ids(merge3(base, [task('a'), task('b'), task('x')], [task('a'), task('c'), task('y')]))).toEqual(['a', 'x', 'y']);

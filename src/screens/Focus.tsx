@@ -26,24 +26,25 @@ export function Focus({ f, setF, onFinish }: { f: FocusState; setF: (u: (f: Focu
   const toggle = () => setF((x) => x.running ? { ...x, running: false, acc: x.acc + (Date.now() - x.startAt) } : x.ended ? { ...x, ended: false, acc: 0, running: true, startAt: Date.now() } : { ...x, running: true, startAt: Date.now() });
 
   return (
-    <main className="page">
-      <header className="in" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+    <main className="page focus">
+      <header className="in f-head" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <Kai mood={f.ended ? 'happy' : f.running && !isBreak ? 'focus' : 'calm'} size={56} interactive />
         <div style={{ minWidth: 0 }}>
           <span className="sub">{isBreak ? 'Pauză' : 'Focus'}</span>
           <h1 className="h2" style={{ margin: '2px 0 0', overflowWrap: 'anywhere' }}>{isBreak ? 'Ridică-te, bea apă' : f.taskTitle || 'Sesiune liberă'}</h1>
         </div>
       </header>
-      <div className="in" style={{ ['--i' as string]: 1, position: 'relative', width: 270, height: 270, alignSelf: 'center' }}>
-        <svg width="270" height="270" viewBox="0 0 270 270" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+      <div className="in f-ring" style={{ ['--i' as string]: 1 }}>
+        <svg viewBox="0 0 270 270" style={{ display: 'block', width: '100%', transform: 'rotate(-90deg)' }} aria-hidden="true">
           <circle cx="135" cy="135" r="118" style={{ fill: 'none', stroke: 'var(--trk)', strokeWidth: 18 }} />
-          <circle className="ring-v" cx="135" cy="135" r="118" style={{ fill: 'none', strokeWidth: 18, strokeLinecap: 'round', stroke: isBreak ? 'var(--mint)' : 'var(--kai)', strokeDasharray: C.toFixed(1), strokeDashoffset: (C * (el / lenMs)).toFixed(1) }} />
+          <circle className="ring-v" cx="135" cy="135" r="118" style={{ fill: 'none', strokeWidth: 18, strokeLinecap: 'round', stroke: isBreak ? 'var(--mint)' : 'var(--kaiBody)', strokeDasharray: C.toFixed(1), strokeDashoffset: (C * (el / lenMs)).toFixed(1) }} />
         </svg>
         {/* în interiorul inelului stă doar timpul, cu loc liber de jur împrejur */}
-        <div style={{ position: 'absolute', inset: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <span role="timer" aria-label={`Timp rămas ${Math.floor(rem / 60)} minute`} className="mono" style={{ fontSize: 52, fontWeight: 600, letterSpacing: '-.03em' }}><Odometer text={`${pad(Math.floor(rem / 60))}:${pad(rem % 60)}`} /></span>
+        <div style={{ position: 'absolute', inset: '15%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span role="timer" aria-label={`Timp rămas ${Math.floor(rem / 60)} minute`} className="mono f-time" style={{ fontWeight: 600, letterSpacing: '-.03em' }}><Odometer text={`${pad(Math.floor(rem / 60))}:${pad(rem % 60)}`} /></span>
         </div>
       </div>
+      <div className="f-ctl">
       {f.ended && (
         <div className="card pop" role="status" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span className="h2">Rundă încheiată</span>
@@ -66,6 +67,7 @@ export function Focus({ f, setF, onFinish }: { f: FocusState; setF: (u: (f: Focu
         <button type="button" className="icon-btn press" style={{ width: 56, height: 56, borderRadius: 16 }} aria-label="Resetează cronometrul" onClick={() => setF((x) => ({ ...x, running: false, acc: 0, ended: false, mode: 'work', len: x.mode === 'break' ? x.prevLen : x.len }))}>
           <Icon d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />
         </button>
+      </div>
       </div>
     </main>
   );

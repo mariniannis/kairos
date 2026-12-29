@@ -5,11 +5,13 @@ import { clearUndo, ConfirmSheet, Icon, I, ToastProvider, toastAnywhere, useToas
 import { Boundary } from './components/Boundary';
 import { Kai } from './components/Kai';
 import { requestPersistence } from './lib/db';
-import { auth, AuthError, tookOtherAccount, type AuthUser } from './lib/auth';
+import { TermsGate } from './components/TermsGate';
+import { auth, AuthError, TERMS, tookOtherAccount, type AuthUser } from './lib/auth';
 import { deviceKey, eraseLocalTraces } from './lib/crypto/device';
 import { Store, EMPTY, KEYS, IntegrityError, StaleError, type AppData, type Task, type Kai as KaiData, type Money, type Food } from './lib/store';
 import type { LearnState } from './domain/spanish';
 import { syncOnce } from './lib/sync';
+import { exportData } from './lib/exportData';
 import { importMoodle, parseMoodle } from './domain/moodle';
 import { nextReminder } from './domain/learn';
 import { quoteOfDay, QUOTES } from './domain/quotes';
@@ -19,7 +21,7 @@ import { Calendar } from './screens/Calendar';
 import { Invata } from './screens/Invata';
 import { Viata } from './screens/Viata';
 import { AuthScreen } from './screens/Auth';
-import { Azi, QuickAdd } from './screens/Azi';
+import { AccountSheet, Azi, MoodleSheet, QuickAdd } from './screens/Azi';
 import { Focus, focusEnd, FOCUS0, type FocusState } from './screens/Focus';
 
 const noonOf = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
@@ -88,9 +90,21 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [recovery, setRecovery] = useState(false);
   const [data, setData] = useState<AppData>(EMPTY);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('kairos.theme') === 'light' ? 'light' : 'dark'));
   const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t[0] === new URLSearchParams(location.search).get('tab'))?.[0] ?? 'azi');
   const [adding, setAdding] = useState(false);
+  const [keysOn, setKeysOn] = useState(() => localStorage.getItem('kairos.keys') !== 'off');
+  const [termsSkip, setTermsSkip] = useState<'' | 'later' | 'offline'>(''); // amânat până la următoarea deschidere sau până revine netul
+  const accepted = !auth.remote || !!user?.terms; // până atunci nimic nu pleacă spre server sau spre AI
+  useEffect(() => {
+    if (termsSkip !== 'offline') return;
+    const on = () => { if (!document.hidden && navigator.onLine) setTermsSkip(''); };
+    const t = setInterval(on, 60000);
+    window.addEventListener('online', on);
+    document.addEventListener('visibilitychange', on);
+    return () => { clearInterval(t); window.removeEventListener('online', on); document.removeEventListener('visibilitychange', on); };
+  }, [termsSkip]);
+  const [panel, setPanel] = useState<'' | 'account' | 'ase'>('');
   const [calDay, setCalDay] = useState<Date | null>(null);
   const [focus, setFocus] = useState<FocusState>(FOCUS0);
   const [cover, setCover] = useState(false);
@@ -115,7 +129,7 @@ export default function App() {
     try {
       const s = new Store(await deviceKey(u.id), u.id, (e) => {
         // Altă fereastră a salvat: oprim lucrul aici, ca nimic scris de acum să nu se piardă pe tăcute.
-        if (e instanceof StaleError) { store.current = null; setAdding(false); setPhase('stale'); return; }
+        if (e instanceof StaleError) { store.current = null; setAdding(false); setPanel(''); setPhase('stale'); return; }
         toastAnywhere({ text: 'Nu am putut salva. Reîncerc…', actLabel: 'Acum', act: () => void s.flush(), ms: 8000 });
       });
       const loaded = await s.load();
@@ -205,7 +219,7 @@ export default function App() {
 
   // Sincronizăm la deschidere, la revenirea în aplicație sau pe net, din minut în minut și la 2 s după o modificare.
   useEffect(() => {
-    if (phase !== 'open' || !auth.docsFor) return;
+    if (phase !== 'open' || !auth.docsFor || !accepted) return;
     let lastMoodle = 0;
     const run = async () => {
       if (document.hidden) return;
@@ -220,15 +234,16 @@ export default function App() {
     window.addEventListener('online', go);
     window.addEventListener('kairos-sync', go);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', go); window.removeEventListener('online', go); window.removeEventListener('kairos-sync', go); };
-  }, [phase, sync, refreshMoodle]);
+  }, [phase, accepted, sync, refreshMoodle]);
   useEffect(() => {
-    if (phase !== 'open' || !auth.docsFor || data === synced.current) return;
+    if (phase !== 'open' || !auth.docsFor || !accepted || data === synced.current) return;
     const t = setTimeout(() => void sync(), 2000);
     return () => clearTimeout(t);
-  }, [phase, data, sync]);
+  }, [phase, accepted, data, sync]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    localStorage.setItem('kairos.theme', theme); // datele sunt criptate și se deschid după prima imagine; tema trebuie știută dinainte
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#F3F3EF' : '#0C0D11');
   }, [theme]);
 
@@ -247,7 +262,7 @@ export default function App() {
     if (s && !(await s.flush()) && !(signOut && s.isStale)) { if (!s.isStale) toastAnywhere({ text: 'Încă nu am putut salva. Nu închid ca să nu pierzi date.', ms: 8000 }); return; }
     store.current = null;
     saved.current = EMPTY;
-    setData(EMPTY); if (signOut) setFocus(FOCUS0); setAdding(false); setTab('azi'); setUser(null); setCover(false);
+    setData(EMPTY); if (signOut) setFocus(FOCUS0); setAdding(false); setPanel(''); setTermsSkip(''); setTab('azi'); setUser(null); setCover(false);
     if (signOut) { setPhase('loading'); localStorage.removeItem(FOCUS_KEY); await within(auth.signOut(leaving ? dropPush() : undefined), 6000); }
     setPhase('auth');
   }, []);
@@ -277,12 +292,12 @@ export default function App() {
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pointerdown', touch);
-    window.addEventListener('keydown', touch);
+    window.addEventListener('keydown', touch, true); // în captură: ferestrele opresc tastele
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pointerdown', touch);
-      window.removeEventListener('keydown', touch);
+      window.removeEventListener('keydown', touch, true);
       clearInterval(idle); clearTimeout(hideTimer.current); setCover(false);
     };
   }, [phase, lock]);
@@ -317,7 +332,7 @@ export default function App() {
         const { push } = kaiRef.current;
         if (!document.hidden) window.dispatchEvent(new CustomEvent('kai-remind', { detail: msg }));
         else if (push && pushOnServer()) { /* serverul trimite deja notificarea */ } else if (push && 'Notification' in window && Notification.permission === 'granted') {
-          void navigator.serviceWorker?.ready.then((reg) => reg.showNotification('Kai', { body: msg, tag: 'kai', data: { url: '/?tab=es' } }));
+          void navigator.serviceWorker?.ready.then((reg) => reg.showNotification('Kai', { body: 'E timpul pentru sesiunea de azi.', /* pe ecranul blocat nu apare ce înveți */ tag: 'kai', data: { url: '/?tab=es' } }));
         } else missed.push(...due);
       }
       last = now;
@@ -327,7 +342,7 @@ export default function App() {
 
   // Citatul zilei de la Kai (cercetat pe net, verificat); offline rămâne lista verificată din aplicație.
   useEffect(() => {
-    if (phase !== 'open' || !auth.remote) return;
+    if (phase !== 'open' || !auth.remote || !accepted) return;
     const day = today;
     if (kaiRef.current.quote?.day === day) return;
     let cancelled = false;
@@ -335,7 +350,7 @@ export default function App() {
       .then((q) => { if (!cancelled && q?.text && q.author) setData((d) => ({ ...d, kai: { ...d.kai, quote: { day, q: { text: String(q.text).slice(0, 300), author: String(q.author).slice(0, 80), source: String(q.source ?? '').slice(0, 120) } } } })); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [phase, today]);
+  }, [phase, accepted, today]);
 
   // Programul de push de pe server urmează automat orele/zilele alese (fără numele abilităților).
   const pushSched = JSON.stringify(data.kai.skills.map((s) => ({ days: s.days, time: s.time })));
@@ -367,7 +382,7 @@ export default function App() {
     wipeAnyway.current = { uid: '', until: 0 };
     try { await s.erase(u.id); } catch { toastAnywhere({ text: 'Nu am putut șterge datele. Închide celelalte ferestre și mai încearcă.', ms: 8000 }); return false; }
     store.current = null;
-    saved.current = EMPTY; setData(EMPTY); setFocus(FOCUS0); setUser(null); setTab('azi'); setCover(false); setPhase('loading');
+    saved.current = EMPTY; setData(EMPTY); setFocus(FOCUS0); setUser(null); setPanel(''); setTermsSkip(''); setTab('azi'); setCover(false); setPhase('loading');
     await within(auth.signOut(dropPush()), 6000);
     await eraseLocalTraces(u.username);
     setPhase('auth');
@@ -403,6 +418,21 @@ export default function App() {
     setTheme((t) => (t === 'light' ? 'dark' : 'light'));
   }, []);
 
+  // Pe PC: N adaugă, 1–5 schimbă ecranul. Nu și cât scrii sau cât e deschisă o fereastră.
+  useEffect(() => {
+    if (phase !== 'open' || !keysOn) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target as Element).closest?.('input, textarea, select, [contenteditable]') || document.getElementById('root')?.hasAttribute('inert')) return;
+      if (e.key.toLowerCase() === 'n') { e.preventDefault(); setAdding(true); return; }
+      const t = TABS[Number(e.key) - 1];
+      if (t && e.key !== ' ') { clearUndo(); setTab(t[0]); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [phase, keysOn]);
+
+  useEffect(() => { document.body.classList.toggle('app-open', phase === 'open'); }, [phase]); // pe PC, mesajele stau centrate lângă meniu
+
   let body: React.ReactNode;
   if (phase === 'loading') body = <div className="page" aria-busy="true" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '100dvh' }}><Kai mood="calm" size={72} /></div>;
   else if (phase === 'error') body = (
@@ -427,13 +457,26 @@ export default function App() {
   else if (phase === 'auth' || !user) body = <AuthScreen recovery={recovery} onAuthed={(u) => void open(u)} onRecovered={() => { setRecovery(false); void auth.current().then((u) => (u ? open(u) : setPhase('auth'))); }} />;
   else {
     const idx = TABS.findIndex((t) => t[0] === tab);
+    const moodle = auth.remote ? { url: data.moodle.url, state: moodleState, save: async (url: string) => { flushSync(() => setData((d) => ({ ...d, moodle: { url, seen: url ? d.moodle.seen : [] } }))); return url ? refreshMoodle() : '' as const; } } : undefined;
     body = (
       <div className="app">
+        <nav className="tabbar" aria-label="Navigare">
+          <div className="brand only-d" aria-hidden="true"><Kai mood="calm" size={36} />Kairos</div>
+          <button type="button" className="btn side-add only-d press" aria-keyshortcuts={keysOn ? 'N' : undefined} onClick={() => setAdding(true)}><Icon d={I.plus} size={18} sw={2.8} />Adaugă{keysOn && <kbd aria-hidden="true">N</kbd>}</button>
+          <div className="tabs" style={{ ['--idx' as string]: idx }}>
+          <span className="tab-ind" aria-hidden="true" />
+          {TABS.map(([k, label, icon], n) => (
+            <button key={k} type="button" className="tab press" aria-current={tab === k ? 'page' : undefined} aria-keyshortcuts={keysOn ? String(n + 1) : undefined} onClick={() => setTab(k)}>
+              <Icon d={icon} size={23} sw={2.1} /><span>{label}</span>{keysOn && <kbd className="only-d" aria-hidden="true">{n + 1}</kbd>}
+            </button>
+          ))}
+          </div>
+          <button type="button" className="side-user only-d press" aria-label={data.settings.name ? `${data.settings.name}, cont` : 'Cont'} onClick={() => setPanel('account')}><Icon d={I.user} /><span>{data.settings.name || 'Cont'}</span></button>
+        </nav>
         <Boundary key={tab}>
-        {tab === 'azi' && <Azi tasks={data.tasks} name={data.settings.name} theme={theme} setTasks={setTasks} toggleTheme={toggleTheme} onSignOut={() => void lock(true, true)}
+        {tab === 'azi' && <Azi tasks={data.tasks} name={data.settings.name} setTasks={setTasks}
           quote={data.kai.quote?.day === today ? data.kai.quote.q : quoteOfDay(noonOf(today))}
-          onAdd={() => setAdding(true)} onWipe={() => void wipe()} syncState={syncState} onSync={() => { void sync(); void refreshMoodle(); }}
-          moodle={auth.remote ? { url: data.moodle.url, state: moodleState, save: async (url) => { flushSync(() => setData((d) => ({ ...d, moodle: { url, seen: url ? d.moodle.seen : [] } }))); return url ? refreshMoodle() : ''; } } : undefined} askPassword={auth.hasPassword()} onDelete={auth.remote ? deleteAccount : undefined}
+          onAdd={() => setAdding(true)} onAccount={() => setPanel('account')} onAse={() => setPanel('ase')} canLink={!!moodle && !moodle.url}
           startFocus={(t) => {
             if (focus.running && focus.taskId !== t.id) { setTab('focus'); return; } // nu înlocuim o sesiune pornită
             setFocus({ ...FOCUS0, len: t.est <= 30 ? 30 : 45, prevLen: t.est <= 30 ? 30 : 45, taskId: t.id, taskTitle: t.title, running: true, startAt: Date.now() }); setTab('focus');
@@ -444,14 +487,11 @@ export default function App() {
         {tab === 'life' && <Viata money={data.money} setMoney={setMoney} food={data.food} setFood={setFood} />}
         </Boundary>
         {tab === 'cal' && <button type="button" className="fab press" aria-label="Adaugă" onClick={() => setAdding(true)}><Icon d={I.plus} size={26} sw={2.8} /></button>}
-        <nav className="tabbar" aria-label="Navigare">
-          <span className="tab-ind" aria-hidden="true" style={{ transform: `translateX(${idx * 100}%)` }} />
-          {TABS.map(([k, label, icon]) => (
-            <button key={k} type="button" className="tab press" aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
-              <Icon d={icon} size={23} sw={2.1} /><span>{label}</span>
-            </button>
-          ))}
-        </nav>
+        {auth.remote && user && user.terms !== TERMS && termsSkip !== 'offline' && (!user.terms || !termsSkip) && panel !== 'account' && <TermsGate onAccount={() => setPanel('account')} first={!user.terms} onLater={() => setTermsSkip('later')} onOffline={() => setTermsSkip('offline')} onDone={() => setUser((u) => (u && u.id === user.id ? { ...u, terms: TERMS } : u))} onLeave={() => void lock(true, true)} />}
+        {panel === 'account' && <AccountSheet name={data.settings.name} theme={theme} toggleTheme={toggleTheme} keysOn={keysOn} toggleKeys={() => { localStorage.setItem('kairos.keys', keysOn ? 'off' : 'on'); setKeysOn(!keysOn); }}
+          onExport={() => void exportData({ username: user?.username, email: user?.email }, data).then((ok) => { if (!ok) toastAnywhere({ text: 'Nu am putut crea fișierul. Mai încearcă.' }); })} moodle={moodle} syncState={syncState} onSync={() => { void sync(); void refreshMoodle(); }}
+          onSignOut={() => { setPanel(''); void lock(true, true); }} onWipe={() => { setPanel(''); void wipe(); }} askPassword={auth.hasPassword()} onDelete={auth.remote ? deleteAccount : undefined} onClose={() => setPanel('')} />}
+        {panel === 'ase' && moodle && <MoodleSheet m={moodle} onClose={() => setPanel('')} />}
         {adding && <QuickAdd day={tab === 'cal' ? calDay : null} onClose={() => setAdding(false)} onAdd={(t) => { setTasks((ts) => [...ts, t]); setAdding(false); }} />}
       </div>
     );

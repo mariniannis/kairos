@@ -1,7 +1,7 @@
 import type { Quote } from '../domain/quotes';
 import { useMemo, useState } from 'react';
 import { Kai } from '../components/Kai';
-import { ConfirmSheet, Icon, I, Odometer, Sheet, Tick, useNow, useToast } from '../components/ui';
+import { ConfirmSheet, Icon, Legal, I, Odometer, Sheet, Tick, useNow, useToast } from '../components/ui';
 import type { Task, Tier } from '../lib/store';
 import { cap, DAY, dayKey, dayOf, dueLabel, hm, HOUR, leftText, MIN, MO, MS, pad, WD } from '../domain/time';
 import { cleanMoodleUrl, MOODLE_EXPORT } from '../domain/moodle';
@@ -12,11 +12,10 @@ const TX: Record<Tier, string> = { 0: 'var(--t0x)', 1: 'var(--t1x)', 2: 'var(--t
 const chipStyle = (t: Tier): React.CSSProperties => ({ flex: 'none', display: 'inline-flex', alignItems: 'center', height: 26, padding: '0 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: `color-mix(in srgb, ${TV[t]} 16%, transparent)`, color: TX[t] });
 
 interface Props {
-  tasks: Task[]; name: string; theme: 'dark' | 'light';
-  setTasks: (f: (t: Task[]) => Task[]) => void; toggleTheme: () => void; startFocus: (t: Task) => void; onSignOut: () => void; quote: Quote; onAdd: () => void; onWipe: () => void; askPassword: boolean; onDelete?: (password: string) => Promise<string>;
-  syncState: '' | 'busy' | 'ok' | 'err'; onSync: () => void;
-  moodle?: { url: string; state: '' | 'busy' | 'ok' | 'link' | 'down'; save: (url: string) => Promise<'' | 'ok' | 'link' | 'down'> };
+  tasks: Task[]; name: string; quote: Quote; /** Poți lega temele de la ASE, dar nu ai făcut-o încă. */ canLink: boolean;
+  setTasks: (f: (t: Task[]) => Task[]) => void; startFocus: (t: Task) => void; onAdd: () => void; onAccount: () => void; onAse: () => void;
 }
+interface Moodle { url: string; state: '' | 'busy' | 'ok' | 'link' | 'down'; save: (url: string) => Promise<'' | 'ok' | 'link' | 'down'> }
 
 function Countdown({ due }: { due: number }) {
   const now = useNow(1000);
@@ -33,14 +32,11 @@ function Countdown({ due }: { due: number }) {
   );
 }
 
-export function Azi({ tasks, name: user, theme, setTasks, toggleTheme, startFocus, onSignOut, quote, onAdd, onWipe, askPassword, onDelete, syncState, onSync, moodle }: Props) {
-  const [ase, setAse] = useState(false);
+export function Azi({ tasks, name: user, setTasks, startFocus, quote, onAdd, onAccount, onAse, canLink }: Props) {
   const name = cap(user);
   const toast = useToast();
   const now = useNow(30000);
   const [opts, setOpts] = useState<string | null>(null);
-  const [account, setAccount] = useState(false);
-  const [sure, setSure] = useState<'' | 'wipe' | 'account'>('');
   const [src, setSrc] = useState(false);
   const minute = Math.floor(now / 60000);
   const pick = useMemo(() => pickNow(tasks, minute * 60000), [tasks, minute]);
@@ -63,7 +59,7 @@ export function Azi({ tasks, name: user, theme, setTasks, toggleTheme, startFocu
   // Noaptea, dacă termenul nu arde (peste 12 ore), cardul nu mai îndeamnă la lucru.
   const rest = night && !!pick && pick.task.due - now > 12 * HOUR;
   const mood = rest || (night && !pick) ? 'sleepy' : night ? 'focus' : !pick ? 'happy' : 'calm';
-  const msg = !pick ? (moodle && !moodle.url ? 'Îmi arăți temele?' : 'Ești la zi.') : rest ? 'Continuăm mâine.' : night ? 'Încă puțin și gata.' : pick.quickWin ? 'Începem cu ceva mic.' : 'Asta e cea mai strânsă la timp.';
+  const msg = !pick ? (canLink ? 'Îmi arăți temele?' : 'Ești la zi.') : rest ? 'Continuăm mâine.' : night ? 'Încă puțin și gata.' : pick.quickWin ? 'Începem cu ceva mic.' : upcoming.some((t) => !t.done && t.due < pick.task.due) ? 'Azi avansăm la asta.' : 'Asta e cea mai strânsă la timp.';
   const big = pick ? pick.task.est > 120 : false;
   const url = pick ? moodleUrl(pick.task) : null;
   const optTask = tasks.find((t) => t.id === opts) ?? null;
@@ -86,18 +82,19 @@ export function Azi({ tasks, name: user, theme, setTasks, toggleTheme, startFocu
   );
 
   return (
-    <main className="page">
+    <main className={`page azi${groups.size ? '' : ' solo'}`}>
       <header className="in" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <div style={{ minWidth: 0 }}>
           <span className="sub">{cap(WD[d.getDay()])}, {d.getDate()} {MO[d.getMonth()]}</span>
           <h1 className="h2" style={{ margin: '2px 0 0', overflowWrap: 'anywhere' }}>{night && pick && !rest ? `Hai${name ? `, ${name}` : ''}` : night ? `Noapte bună${name ? `, ${name}` : ''}` : `${hr < 12 ? 'Bună dimineața' : hr < 18 ? 'Salut' : 'Bună seara'}${name ? `, ${name}` : ''}`}</h1>
         </div>
-        <div style={{ display: 'flex', gap: 6, flex: 'none' }}>
+        <div className="only-m" style={{ gap: 6, flex: 'none' }}>
           <button type="button" className="icon-btn press" style={{ background: 'var(--kaiBody)', borderColor: 'transparent', color: '#1B1405' }} aria-label="Adaugă" onClick={onAdd}><Icon d={I.plus} sw={2.8} /></button>
-          <button type="button" className="icon-btn press" onClick={() => setAccount(true)} aria-label="Cont"><Icon d={I.user} /></button>
+          <button type="button" className="icon-btn press" onClick={onAccount} aria-label="Cont"><Icon d={I.user} /></button>
         </div>
       </header>
 
+      <div className="split"><div>
       <div className="in" style={{ ['--i' as string]: 1, display: 'flex', alignItems: 'center', gap: 12 }}>
         <Kai mood={mood} size={64} interactive />
         <p key={msg} className="pop" style={{ margin: 0, padding: '10px 14px', borderRadius: '16px 16px 16px 4px', background: 'var(--s1)', border: '1px solid var(--line)', fontSize: 15, fontWeight: 600, transformOrigin: '0 100%' }}>{msg}</p>
@@ -111,7 +108,7 @@ export function Azi({ tasks, name: user, theme, setTasks, toggleTheme, startFocu
           </span>
           <div key={pick.task.id} className="pop" style={{ display: 'flex', flexDirection: 'column', gap: 4, transformOrigin: '0 50%' }}>
             <h2 className="hero" style={{ overflowWrap: 'anywhere' }}>{pick.task.title}</h2>
-            {(pick.task.course || big) && <span className="sub" style={{ fontSize: 15 }}>{[pick.task.course, big ? 'pas de 45 min' : ''].filter(Boolean).join(' · ')}</span>}
+            {(pick.task.course || big) && <span className="sub" style={{ fontSize: 15 }}>{[pick.task.course, big ? 'pas\u00a0de\u00a045\u00a0min' : ''].filter(Boolean).join(' · ')}</span>}
           </div>
           <div className="inset" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
@@ -128,14 +125,20 @@ export function Azi({ tasks, name: user, theme, setTasks, toggleTheme, startFocu
         </article>
       )}
 
-      {moodle && !moodle.url && !tasks.some((t) => t.tier === 0 && !t.done) && (
-        <button type="button" className="card press in" style={{ ['--i' as string]: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left', color: 'var(--tx)', font: 'inherit', fontWeight: 600 }} onClick={() => setAse(true)}>
+      {canLink && !tasks.some((t) => t.tier === 0 && !t.done) && (
+        <button type="button" className="card press in" style={{ ['--i' as string]: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left', color: 'var(--tx)', font: 'inherit', fontWeight: 600 }} onClick={onAse}>
           Adu temele de la ASE <Icon d="m9 6 6 6-6 6" size={20} sw={2.6} />
         </button>
       )}
 
+      {/* Citatul zilei: mereu jos, altul în fiecare zi */}
+      <figure className="quote in" style={{ ['--i' as string]: 6 }}>
+        <blockquote>{quote.text}</blockquote>
+        <figcaption>{quote.source ? <button type="button" className="plain-btn" aria-expanded={src} aria-label={`${quote.author}, arată sursa`} onClick={() => setSrc(!src)}>{quote.author}{src && <span className="pop"> · {quote.source}</span>}</button> : quote.author}</figcaption>
+      </figure>
+      </div>
       {groups.size > 0 && (
-        <section aria-label="Termene" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div><section aria-label="Termene" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {[...groups.entries()].map(([k, list], gi) => {
             const late = k === 'overdue';
             const x = dayOf(list[0].due);
@@ -149,39 +152,44 @@ export function Azi({ tasks, name: user, theme, setTasks, toggleTheme, startFocu
               </div>
             );
           })}
-        </section>
+        </section></div>
       )}
+      </div>
 
-      {/* Citatul zilei: mereu jos, altul în fiecare zi */}
-      <figure className="quote in" style={{ ['--i' as string]: 6 }}>
-        <blockquote>{quote.text}</blockquote>
-        <figcaption>{quote.source ? <button type="button" className="plain-btn" aria-expanded={src} aria-label={`${quote.author}, arată sursa`} onClick={() => setSrc(!src)}>{quote.author}{src && <span className="pop"> · {quote.source}</span>}</button> : quote.author}</figcaption>
-      </figure>
 
-      {ase && moodle && <MoodleSheet m={moodle} onClose={() => setAse(false)} />}
       {optTask && <TaskSheet task={optTask} now={now} onClose={() => setOpts(null)} setTasks={setTasks} />}
-      {account && (
-        <Sheet title={name || 'Cont'} onClose={() => setAccount(false)} labelId="k-acc">
+    </main>
+  );
+}
+
+interface AccountProps { name: string; theme: 'dark' | 'light'; toggleTheme: () => void; moodle?: Moodle; syncState: '' | 'busy' | 'ok' | 'err'; onSync: () => void; keysOn: boolean; toggleKeys: () => void; onExport: () => void; onSignOut: () => void; onWipe: () => void; askPassword: boolean; onDelete?: (password: string) => Promise<string>; onClose: () => void }
+export function AccountSheet({ name, theme, toggleTheme, moodle, syncState, onSync, keysOn, toggleKeys, onExport, onSignOut, onWipe, askPassword, onDelete, onClose }: AccountProps) {
+  const [ase, setAse] = useState(false);
+  const [sure, setSure] = useState<'' | 'wipe' | 'account'>('');
+  return (
+        <Sheet title={cap(name) || 'Cont'} onClose={onClose} labelId="k-acc">
           <div className="rows">
             <button type="button" onClick={toggleTheme}><span>Temă</span><span className="sub">{theme === 'light' ? 'Luminoasă' : 'Întunecată'}</span></button>
             {moodle && <button type="button" onClick={() => setAse(true)}><span>Teme de la ASE</span><span className={moodle.state === 'link' || moodle.state === 'down' ? 'sub bad' : 'sub'}>{moodle.url ? MOODLE_TXT[moodle.state] : 'Leagă'}</span></button>}
-            {syncState && <button type="button" disabled={syncState === 'busy'} onClick={onSync}><span>Sincronizare</span><span role="status" className={syncState === 'err' ? 'sub bad' : 'sub'}>{syncState === 'busy' ? 'Se trimite…' : syncState === 'ok' ? 'La zi' : 'Reîncearcă'}</span></button>}
+            {syncState && <button type="button" aria-disabled={syncState === 'busy'} onClick={() => { if (syncState !== 'busy') onSync(); }}><span>Sincronizare</span><span role="status" className={syncState === 'err' ? 'sub bad' : 'sub'}>{syncState === 'busy' ? 'Se trimite…' : syncState === 'ok' ? 'La zi' : 'Reîncearcă'}</span></button>}
+            <button type="button" className="only-d" aria-pressed={keysOn} onClick={toggleKeys}><span>Scurtături de tastatură</span><span className="sub">{keysOn ? 'Pornite' : 'Oprite'}</span></button>
+            <button type="button" onClick={onExport}><span>Descarcă datele mele</span></button>
           </div>
-          <button type="button" className="btn secondary press" onClick={() => { setAccount(false); onSignOut(); }}>Ieși din cont</button>
+          <button type="button" className="btn secondary press" onClick={onSignOut}>Ieși din cont</button>
           <button type="button" className="link-btn" style={{ color: 'var(--bad)', alignSelf: 'center' }} onClick={() => setSure('wipe')}>Șterge datele de aici</button>
           {onDelete && <button type="button" className="link-btn" style={{ color: 'var(--bad)', alignSelf: 'center' }} onClick={() => setSure('account')}>Șterge contul definitiv</button>}
+          <Legal />
           {sure === 'account' && onDelete && <DeleteSheet ask={askPassword} onDelete={onDelete} onClose={() => setSure('')} />}
-          {sure === 'wipe' && <ConfirmSheet title="Ștergi datele de aici?" text={onDelete ? 'Datele rămân în cont și revin când te conectezi din nou.' : 'Dispare tot ce e salvat pe acest dispozitiv. Nu se poate anula.'} yes="Șterge și ieși" onYes={() => { setSure(''); setAccount(false); onWipe(); }} onClose={() => setSure('')} />}
+          {sure === 'wipe' && <ConfirmSheet title="Ștergi datele de aici?" text={onDelete ? 'Datele rămân în cont și revin când te conectezi din nou.' : 'Dispare tot ce e salvat pe acest dispozitiv. Nu se poate anula.'} yes="Șterge și ieși" onYes={onWipe} onClose={() => setSure('')} />}
+          {ase && moodle && <MoodleSheet m={moodle} onClose={() => setAse(false)} />}
         </Sheet>
-      )}
-    </main>
   );
 }
 
 const MOODLE_TXT = { '': '', busy: 'Se aduc…', ok: 'La zi', link: 'Link expirat', down: 'Nu răspunde' };
 
 /** Leagă calendarul Moodle: linkul de export se citește fără parolă și fără acces la cont. */
-function MoodleSheet({ m, onClose }: { m: NonNullable<Props['moodle']>; onClose: () => void }) {
+export function MoodleSheet({ m, onClose }: { m: Moodle; onClose: () => void }) {
   const [link, setLink] = useState('');
   const [edit, setEdit] = useState(!m.url || m.state === 'link');
   const [err, setErr] = useState('');

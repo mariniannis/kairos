@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon, I, Tick, useNow, useToast } from '../components/ui';
 import type { Task, Tier } from '../lib/store';
 import { auth, hadGoogle } from '../lib/auth';
+import { useGoogleReady } from '../components/useGoogleReady';
 import { TaskSheet } from './Azi';
 import { cap, dayOf, hm, leftText, MO, WD } from '../domain/time';
 import { TIER_NAME } from '../domain/tasks';
@@ -37,9 +38,15 @@ function useGoogleEvents(from: number, to: number) {
   return { events: mine?.events ?? [], state, retry: () => setN((x) => x + 1) };
 }
 
+const TALL = '(min-height: 840px)';
+const isTall = () => matchMedia(TALL).matches;
+const onTall = (f: () => void) => { const m = matchMedia(TALL); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+
 export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: (f: (t: Task[]) => Task[]) => void; onDay: (d: Date | null) => void }) {
   const now = useNow(60000);
   const toast = useToast();
+  const canGoogle = useGoogleReady();
+  const lines = useSyncExternalStore(onTall, isTall) ? 3 : 2; // câte titluri încap într-o zi, pe PC
   const today = new Date(now);
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [sel, setSel] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()));
@@ -68,6 +75,17 @@ export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: 
   }, [tasks]);
 
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const pickDay = (d: Date) => { setSel(d); if (d.getMonth() !== month.getMonth() || d.getFullYear() !== month.getFullYear()) setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
+  // Săgețile mută ziua aleasă, ca în orice calendar de pe PC.
+  const grid = useRef<HTMLDivElement>(null), byKey = useRef(false);
+  const arrows = (e: React.KeyboardEvent) => {
+    const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!n || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); byKey.current = true;
+    const from = cells[[...grid.current!.children].indexOf((e.target as Element).closest('.day')!)] ?? sel; // ziua pe care e focusul, nu cea aleasă
+    pickDay(new Date(from.getFullYear(), from.getMonth(), from.getDate() + n));
+  };
+  useEffect(() => { if (byKey.current) { byKey.current = false; grid.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); } }, [sel]);
   const goToday = () => { setMonth(new Date(today.getFullYear(), today.getMonth(), 1)); setSel(new Date(today.getFullYear(), today.getMonth(), today.getDate())); };
   const dayTasks = [...(byDay.get(sel.toDateString()) ?? [])].sort((a, b) => a.due - b.due);
   const dayEvents = eventsOn(events, sel);
@@ -79,7 +97,7 @@ export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: 
   };
 
   return (
-    <main className="page">
+    <main className="page cal">
       <header className="in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <h1 className="h2" style={{ margin: 0 }}>{cap(MO[month.getMonth()])} <span className="sub" style={{ fontSize: 'inherit', fontWeight: 500 }}>{month.getFullYear()}</span></h1>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -89,27 +107,32 @@ export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: 
         </div>
       </header>
 
+      <div className="split"><div>
       <div className="card in" style={{ ['--i' as string]: 1, padding: 10 }}>
-        <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--mu)', padding: '2px 0 6px' }}>
+        <div aria-hidden="true" className="wk" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', fontSize: 12, fontWeight: 600, color: 'var(--mu)', padding: '2px 0 6px' }}>
           {['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du'].map((d) => <span key={d}>{d}</span>)}
         </div>
-        <div role="group" aria-label={`${cap(MO[month.getMonth()])} ${month.getFullYear()}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2 }}>
+        <div ref={grid} onKeyDown={arrows} role="group" className={`cells${cells[35].getMonth() === month.getMonth() ? ' six' : ''}`} aria-label={`${cap(MO[month.getMonth()])} ${month.getFullYear()}`}>
           {cells.map((d) => {
             const inMonth = d.getMonth() === month.getMonth();
             const ts = byDay.get(d.toDateString()) ?? [];
             const open = ts.filter((t) => !t.done);
-            const ev = eventsOn(events, d).length > 0;
+            const evs = eventsOn(events, d), ev = evs.length > 0;
+            const names = [...evs.map((e) => ({ id: e.id, t: e.title, h: '', c: 'var(--mu)' })), ...open.sort((a, b) => a.due - b.due).map((t) => ({ id: t.id, t: t.title, h: hm(t.due), c: TV[t.tier] }))];
             const isSel = sameDay(d, sel), isToday = sameDay(d, today);
             const tiers = [...new Set(open.map((t) => t.tier))].sort().slice(0, 3);
             return (
-              <button key={d.toISOString()} type="button" aria-pressed={isSel} aria-current={isToday ? 'date' : undefined} className="press"
+              <button key={d.toISOString()} type="button" aria-pressed={isSel} aria-current={isToday ? 'date' : undefined} className={`day press${inMonth ? '' : ' out'}`}
                 aria-label={`${d.getDate()} ${MO[d.getMonth()]}${open.length ? `, ${open.length} ${open.length === 1 ? 'termen' : 'termene'}` : ''}`}
-                onClick={() => { setSel(d); if (!inMonth) setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }}
-                style={{ minHeight: 48, minWidth: 0, padding: 0, border: 0, borderRadius: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, background: isSel ? 'var(--btn)' : 'transparent', color: isSel ? 'var(--btnTx)' : inMonth ? 'var(--tx)' : 'var(--mu)', opacity: inMonth ? 1 : 0.45, boxShadow: isToday && !isSel ? 'inset 0 0 0 1.5px var(--kaiG)' : 'none', fontWeight: isToday ? 800 : 600, fontSize: 15 }}>
-                {d.getDate()}
-                <span aria-hidden="true" style={{ display: 'flex', gap: 3, height: 5 }}>
+                onClick={() => pickDay(d)}>
+                <span className="day-n">{d.getDate()}</span>
+                <span aria-hidden="true" className="only-m" style={{ gap: 3, height: 5 }}>
                   {tiers.map((t) => <span key={t} style={{ width: 5, height: 5, borderRadius: '50%', background: isSel ? 'var(--btnTx)' : TV[t] }} />)}
                   {ev && <span style={{ width: 5, height: 5, borderRadius: '50%', background: isSel ? 'var(--btnTx)' : 'var(--mu)' }} />}
+                </span>
+                <span aria-hidden="true" className="day-l only-d">
+                  {names.slice(0, names.length > lines ? lines - 1 : lines).map((x) => <span key={x.id} className="day-t" style={{ ['--c' as string]: x.c }}>{x.h && <span className="day-h">{x.h} </span>}{x.t}</span>)}
+                  {names.length > lines && <span className="day-m">încă {names.length - lines + 1}</span>}
                 </span>
               </button>
             );
@@ -117,12 +140,13 @@ export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: 
         </div>
       </div>
 
-      {(google === 'none' || google === 'expired') && (
+      {canGoogle && (google === 'none' || google === 'expired') && (
         <button type="button" className="chip press" style={{ alignSelf: 'flex-start' }} onClick={() => void auth.connectGoogle().catch(() => toast({ text: 'Nu am putut deschide Google' }))}><Icon d={I.cal} size={16} />{google === 'expired' ? 'Reconectează Google Calendar' : 'Conectează Google Calendar'}</button>
       )}
 
       {google === 'error' && <button type="button" className="chip press" style={{ alignSelf: 'flex-start' }} onClick={retry}><Icon d={I.cal} size={16} />Google nu răspunde. Reîncearcă</button>}
 
+      </div><div>
       <section aria-label="Agenda zilei" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 className="h2" style={{ margin: '4px 0 0', fontSize: 18 }}>{sameDay(sel, today) ? 'Azi' : `${cap(WD[sel.getDay()])}, ${sel.getDate()} ${MO[sel.getMonth()]}`}</h2>
         {dayTasks.length === 0 && dayEvents.length === 0 && <p className="sub" style={{ margin: 0 }}>Nimic programat.</p>}
@@ -146,16 +170,17 @@ export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: 
               <button type="button" className="press" aria-label={`Opțiuni: ${t.title}`} onClick={() => setOptId(t.id)} style={{ flex: 1, minWidth: 0, minHeight: 48, padding: 0, border: 0, background: 'transparent', color: 'var(--tx)', textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
                 <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ fontWeight: 600, overflowWrap: 'anywhere', textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--mu)' : 'var(--tx)' }}>{t.title}</span>
-                  <span className="mono sub" style={{ flex: 'none' }}>{hm(t.due)}</span>
+                  <span className="num sub" style={{ flex: 'none' }}>{hm(t.due)}</span>
                 </span>
                 {!t.done && (
-                    <span className="sub" style={{ color: left < 86400000 ? 'var(--bad)' : undefined }}>{left > 0 ? leftText(t.due, now) : 'Termen depășit'} · {t.course ?? TIER_NAME[t.tier]}</span>
+                    <span className="sub" style={{ color: left <= 0 || (t.tier === 0 && left < 3 * 3600000) ? 'var(--bad)' : undefined }}>{left > 0 ? leftText(t.due, now) : 'Termen depășit'} · {t.course ?? TIER_NAME[t.tier]}</span>
                 )}
               </button>
             </div>
           );
         })}
       </section>
+      </div></div>
       {optTask && <TaskSheet task={optTask} now={now} onClose={() => setOptId(null)} setTasks={setTasks} />}
     </main>
   );

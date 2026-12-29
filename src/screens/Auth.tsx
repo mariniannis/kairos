@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Kai, type KaiMood } from '../components/Kai';
-import { Icon, I, Checkbox } from '../components/ui';
+import { Icon, I, Checkbox, Legal } from '../components/ui';
+import { useGoogleReady } from '../components/useGoogleReady';
 import { auth, AuthError, EMAIL_RE, normUser, USERNAME_RE, type AuthErr, type AuthUser } from '../lib/auth';
 import { checkPassword, isBreached, loadStrength, PW_MIN } from '../lib/password';
 
@@ -93,7 +94,9 @@ export function AuthScreen({ onAuthed, recovery, onRecovered }: { onAuthed: (u: 
   const [shake, setShake] = useState(0);
   const [ready, setReady] = useState(false);
   const [cool, setCool] = useState(0);
+  const [agree, setAgree] = useState(false);
   const strengthId = useId();
+  const canGoogle = useGoogleReady();
 
   if (recovery && view !== 'reset') setView('reset');
   useEffect(() => { if (view === 'signup' || view === 'reset') void loadStrength().then(() => setReady(true)); }, [view]);
@@ -140,7 +143,7 @@ export function AuthScreen({ onAuthed, recovery, onRecovered }: { onAuthed: (u: 
   const resend = () => run(async () => { await auth.sendReset(email); setCool(60); });
 
   return (
-    <main className="page" style={{ minHeight: '100dvh', paddingBottom: 32, gap: 0 }}>
+    <main className="page auth"><div className="auth-box">
       {view === 'welcome' && (
         <section key="w" className="in" style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, minHeight: 320 }}>
@@ -148,18 +151,17 @@ export function AuthScreen({ onAuthed, recovery, onRecovered }: { onAuthed: (u: 
             <h1 className="h1" style={{ margin: 0, fontSize: 44, letterSpacing: '-.03em' }}>Kairos</h1>
           </div>
           <button type="button" className="btn press" onClick={() => go('signup')} disabled={busy}>Creează cont</button>
-          <GoogleBtn onClick={google} disabled={busy} />
+          {canGoogle && <GoogleBtn onClick={google} disabled={busy} />}
           <button type="button" className="btn ghost press" onClick={() => go('login')} disabled={busy}>Am deja cont</button>
           {errLine}
-          <p className="sub" style={{ margin: '4px 0 0', fontSize: 12, textAlign: 'center' }}>
-            Continuând, accepți <a href="/confidentialitate.html" style={{ color: 'inherit' }}>Termenii și Confidențialitatea</a>.
-          </p>
+          {canGoogle && <p className="sub google-note" style={{ margin: '4px 0 0', fontSize: 13, textAlign: 'center' }}>Dacă nu ai cont, se creează unul. Continuând, confirmi că ai cel puțin 16 ani și accepți <a href="/termeni.html" target="_blank" rel="noopener">termenii</a>. Ce facem cu datele tale scrie în <a href="/confidentialitate.html" target="_blank" rel="noopener">Confidențialitate</a>.</p>}
+          <Legal />
         </section>
       )}
 
       {view === 'signup' && (
         <form key="s" className="in" noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-          onSubmit={(e) => { e.preventDefault(); setTried(true); if (!userOk || !emailOk) return; void run(async () => { if (await newPasswordOk()) onAuthed(await auth.signUp({ username, email, password: pw, remember })); }); }}>
+          onSubmit={(e) => { e.preventDefault(); setTried(true); if (!userOk || !emailOk || !agree) return; void run(async () => { if (await newPasswordOk()) onAuthed(await auth.signUp({ username, email, password: pw, remember })); }); }}>
           {top('Cont nou')}
           <Field label="Username" value={username} onChange={(v) => { setUsername(v); setFieldErr({}); }} auto="username" disabled={busy}
             error={fieldErr.username ?? (tried && !userOk ? '3–24 caractere: litere, cifre, _ sau .' : undefined)} />
@@ -168,7 +170,12 @@ export function AuthScreen({ onAuthed, recovery, onRecovered }: { onAuthed: (u: 
           <Field label="Parolă" type="password" value={pw} onChange={(v) => { setPw(v); setFieldErr({}); }} auto="new-password" describedBy={strengthId} error={fieldErr.pw} disabled={busy} />
           <Strength id={strengthId} pw={pw} personal={personal} ready={ready} />
           <Field label="Confirmă parola" type="password" value={pw2} onChange={setPw2} auto="new-password" error={showMismatch ? 'Parolele nu coincid.' : undefined} disabled={busy} />
-          <Remember value={remember} onChange={setRemember} />
+          <div>
+            <Remember value={remember} onChange={setRemember} />
+            <Checkbox value={agree} onChange={setAgree}><span>Am cel puțin 16 ani și accept <a href="/termeni.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>termenii</a></span></Checkbox>
+            {tried && !agree && <span role="alert" style={{ fontSize: 13, color: 'var(--bad)' }}>Fără acest acord nu putem crea contul.</span>}
+          </div>
+          <p className="sub" style={{ margin: 0, fontSize: 13 }}>Ce facem cu datele tale scrie în <a href="/confidentialitate.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>Confidențialitate</a>.</p>
           {errLine}
           <button type="submit" className="btn press" disabled={busy}>{busy ? <span className="spinner" aria-label="Se creează" /> : 'Creează cont'}</button>
         </form>
@@ -188,8 +195,9 @@ export function AuthScreen({ onAuthed, recovery, onRecovered }: { onAuthed: (u: 
           </div>
           {errLine}
           <button type="submit" className="btn press" disabled={busy}>{busy ? <span className="spinner" aria-label="Se deschide" /> : 'Intră'}</button>
-          <div className="divider" aria-hidden="true"><span>sau</span></div>
+          {canGoogle && <><div className="divider" aria-hidden="true"><span>sau</span></div>
           <GoogleBtn onClick={google} disabled={busy} />
+          <p className="sub google-note" style={{ margin: '4px 0 0', fontSize: 13, textAlign: 'center' }}>Dacă nu ai cont, se creează unul. Continuând, confirmi că ai cel puțin 16 ani și accepți <a href="/termeni.html" target="_blank" rel="noopener">termenii</a>. Ce facem cu datele tale scrie în <a href="/confidentialitate.html" target="_blank" rel="noopener">Confidențialitate</a>.</p></>}
         </form>
       )}
 
@@ -229,6 +237,6 @@ export function AuthScreen({ onAuthed, recovery, onRecovered }: { onAuthed: (u: 
           <button type="submit" className="btn press" disabled={busy}>{busy ? <span className="spinner" aria-label="Se salvează" /> : 'Salvează'}</button>
         </form>
       )}
-    </main>
+    </div></main>
   );
 }

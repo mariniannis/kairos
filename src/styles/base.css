@@ -10,7 +10,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .sheet:focus { outline: none; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;  top: 0; }
 
 /* Layout */
 .app { min-height: 100%; max-width: 520px; margin: 0 auto; position: relative; }
@@ -117,17 +117,39 @@ label:has(> input[type="checkbox"]:focus-visible) > span[aria-hidden] { outline:
 .tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 520px; z-index: 10; padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 10px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border-top: 1px solid var(--line); }
 .tab { position: relative; z-index: 1; min-height: 52px; border: 0; background: transparent; color: var(--mu); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; transition: color .3s; }
 .tab[aria-current='page'] { color: var(--tx); font-weight: 700; }
-.tab-ind { position: absolute; top: 8px; left: 10px; width: calc((100% - 20px) / 5); height: 52px; border-radius: 16px; background: var(--s2); transition: transform .45s var(--ease); }
+.tabs { display: contents; }
+.tab-ind { position: absolute; top: 8px; left: 10px; width: calc((100% - 20px) / 5); height: 52px; border-radius: 16px; background: var(--s2); transition: transform .45s var(--ease); transform: translateX(calc(var(--idx) * 100%)); }
 
 /* Sheet & toast */
 .overlay { position: fixed; inset: 0; z-index: 30; background: var(--ov); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { position: relative; width: 100%; max-width: 520px; max-height: 92dvh; overflow-y: auto; background: var(--s1); border-top: 1px solid var(--line); border-radius: 28px 28px 0 0; padding: 10px 18px calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; flex-direction: column; gap: 14px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 492px; z-index: 45; min-height: 56px; padding: 6px 6px 6px 16px; border-radius: 16px; background: var(--btn); color: var(--btnTx); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; }
+.toast { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--b)); position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 492px; z-index: 45; min-height: 56px; padding: 6px 6px 6px 16px; border-radius: 16px; background: var(--btn); color: var(--btnTx); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; }
 .toast button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--kaiBody); color: #1B1405; font-weight: 700; }
 .fab { position: fixed; z-index: 9; right: max(18px, calc(50% - 260px + 18px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); width: 58px; height: 58px; border-radius: 16px; border: 0; background: var(--kaiBody); color: #1B1405; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(0, 0, 0, .28); }
 
+/* Zilele din calendar */
+.day { min-height: 48px; min-width: 0; padding: 0; border: 0; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: transparent; color: var(--tx); font-weight: 600; font-size: 15px; }
+.day.out { color: var(--mu); opacity: .45; } .wk { text-align: center; }
+.day[aria-current] { font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--kaiG); }
+.day[aria-pressed='true'] { background: var(--btn); color: var(--btnTx); box-shadow: none; }
+
+/* Focus */
+.f-ring { position: relative; width: 270px; align-self: center; } .f-time { font-size: 52px; }
+
+/* Legal */
+.legal { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 18px; font-size: 13px; } .legal a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* Autentificare */
+.auth { min-height: 100dvh; } .page.auth { padding-bottom: 32px; }
+.auth-box { flex: 1; display: flex; flex-direction: column; }
+
+/* Pe telefon coloanele dispar: totul curge ca o singură listă */
+.split, .split > div, .cards, .acts, .f-ctl { display: contents; }
+.only-m { display: flex; } .only-d { display: none !important; }
+
 /* Citatul zilei (jos pe Azi) */
-.quote { margin: 12px 0 0; padding: 20px 4px 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.cells { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .cells:not(.six) .day:nth-child(n + 36) { display: none; } .day-h { display: none; }
+.quote { order: 1; margin: 12px 0 0; padding: 20px 4px 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .quote blockquote { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 18px; line-height: 1.4; color: var(--tx); text-wrap: pretty; }
 .quote blockquote::before { content: '„'; } .quote blockquote::after { content: '”'; }
 .quote figcaption { font-size: 14px; font-weight: 700; color: var(--mu); }
@@ -183,7 +205,108 @@ button:active .tick, .tick.on { animation: kTickPop .32s var(--spring); }
 @keyframes kHit { 40% { transform: scale(1.07); } }
 .miss { animation: kShake .45s both; border-color: var(--bad); background: var(--badBg); }
 .rows { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.rows button.only-d { display: none; }
 .rows button { width: 100%; min-height: 56px; padding: 0 16px; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; cursor: pointer; }
 .rows button + button { border-top: 1px solid var(--line); }
 .rows button:active { background: var(--s2); }
 .rows .sub { font-weight: 500; } .sub.bad { color: var(--bad); }
+
+/* ——— PC și tabletă în peisaj ———
+   Pragul de înălțime ține telefoanele culcate pe varianta de telefon. Același prag e în ui.tsx (DESK). */
+@media (min-width: 900px) and (min-height: 500px) {
+  html { scrollbar-gutter: stable; }
+  .only-m { display: none !important; } .only-d { display: revert !important; }
+  .page { max-width: 520px; margin: 0 auto; padding: 40px 24px; }
+  .app { max-width: none; padding-left: 232px; }
+  .app .page { max-width: 1200px; padding: 36px 40px 48px; gap: 20px; }
+
+  /* Meniul lateral */
+  .tabbar { left: 0; top: 0; bottom: 0; transform: none; width: 232px; max-width: none; padding: 24px 16px 16px; display: flex; flex-direction: column; background: var(--s1); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; border-right: 1px solid var(--line); }
+  .brand.only-d { display: flex !important; align-items: center; gap: 10px; padding: 0 8px; font-family: var(--f-display); font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
+  .side-add.only-d { display: flex !important; min-height: 48px; margin: 20px 0; padding: 0 14px; justify-content: flex-start; font-size: 15px; background: var(--kaiBody); color: #1B1405; }
+  .tabs { display: flex; flex-direction: column; gap: 4px; position: relative; }
+  .tab { min-height: 44px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
+  .tab-ind { top: 0; left: 0; width: 100%; height: 44px; border-radius: 12px; transform: translateY(calc(var(--idx) * 48px)); }
+  .side-user.only-d { display: flex !important; margin-top: auto; min-height: 48px; padding: 0 14px; gap: 12px; align-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--tx); font-weight: 600; text-align: left; }
+  .side-user span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+  kbd { margin-left: auto; font: 600 12px var(--f-mono); opacity: 0; transition: opacity .2s; }
+  .chip kbd { opacity: .6; }
+  .tabbar:hover kbd, .tabbar button:focus-visible kbd { opacity: .6; }
+  .rows button.only-d { display: flex !important; }
+  .fab { display: none; }
+
+  /* Două coloane */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .split > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .split > div:empty { display: none; }
+  .money { grid-template-rows: auto 1fr; gap: 14px 20px; } .money > .c { grid-column: 2; grid-row: 1 / span 2; }
+  .btn.act { min-height: 48px; font-size: 15px; border: 1.5px solid var(--line); }
+  .empty { margin: 0; padding: 40px 24px; text-align: center; border-style: dashed; background: transparent; font-size: 15px; }
+  .solo .split { grid-template-columns: minmax(0, 1fr); }
+  .app .page.solo { max-width: 680px; min-height: 100dvh; justify-content: center; }
+  .azi .quote { margin: 10px 0 0; padding-bottom: 0; }
+  .azi:not(.solo) .split > div:first-child { position: sticky; top: 36px; }
+  .app .page.first { min-height: 100dvh; } .first > .in:nth-child(2) { margin-top: 14dvh; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; } .cards:empty { display: none; }
+  .acts { display: flex; gap: 10px; } .acts .btn { min-height: 48px; font-size: 15px; } .acts.mid { flex-direction: column; align-self: center; width: 320px; }
+
+  /* Calendarul arată titlurile, nu doar puncte */
+  .cal .split { grid-template-columns: minmax(0, 1fr) 320px; }
+  .cells { gap: 0; } .cells.six { --w: 6; } 
+  .day { border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 0; } .day:nth-child(7n + 1) { border-left: 0; }
+  .day[aria-pressed='true'] { border-radius: 10px; } .day:focus-visible { z-index: 1; border-radius: 10px; }
+  .day { min-height: max(76px, calc((100dvh - 222px) / var(--w, 5))); align-items: stretch; justify-content: flex-start; gap: 2px; padding: 6px; }
+  .wk { text-align: left; } .wk span { padding-left: 13px; }
+  .day.out { opacity: 1; } .day.out .day-n { opacity: .6; }
+  .day-n { align-self: flex-start; min-width: 26px; height: 26px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; font-size: 13px; }
+  .day[aria-current] { box-shadow: none; } .day[aria-current] .day-n { background: var(--kaiBody); color: #1B1405; }
+  .day[aria-pressed='true'] { background: var(--s2); color: var(--tx); box-shadow: inset 0 0 0 1.5px var(--mu); }
+  .day-l.only-d { display: flex !important; flex-direction: column; gap: 2px; min-width: 0; }
+  .day-t { padding: 1px 4px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--c) 18%, transparent); box-shadow: inset 3px 0 0 var(--c); padding-left: 7px; }
+  .day-m { padding-left: 9px; font-size: 12px; color: var(--mu); text-align: left; }
+
+  /* Focus: inelul în stânga, comenzile în dreapta */
+  .app .page.focus { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 380px); grid-template-rows: auto auto; grid-template-areas: 'ring head' 'ring ctl'; justify-content: center; align-content: center; gap: 24px 64px; min-height: 100dvh; }
+  .f-head { grid-area: head; align-self: end; } .f-ring { grid-area: ring; width: 100%; align-self: center; } .f-time { font-size: 72px; }
+  .f-ctl { grid-area: ctl; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Autentificare: un card, nu butoane cât ecranul */
+  .page.auth { max-width: 460px; justify-content: center; }
+  .auth-box { flex: none; padding: 32px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--s1); }
+  .auth-box .field { background: var(--bg); }
+
+  /* Foile devin ferestre */
+  .overlay { align-items: center; padding: 24px; }
+  .sheet { max-width: 480px; max-height: min(86dvh, 860px); border: 1px solid var(--line); border-radius: 24px; padding: 20px 24px 24px; box-shadow: 0 24px 64px rgba(0, 0, 0, .4); }
+  .sheet.wide { max-width: 980px; }
+  .sheet .split { align-items: start; }
+  .grab { margin: 0; padding: 0; cursor: default; touch-action: auto; } .grab::before { display: none; }
+  .verdict { margin: 0 -24px -24px; padding: 16px 24px 24px; animation-name: kIn; }
+  @keyframes kModal { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+  @keyframes kModalOut { to { opacity: 0; transform: scale(.98); } }
+  .sheet-in { animation: kModal .28s var(--ease) backwards; }
+  .overlay.closing .sheet-in { animation: kModalOut .16s ease-in both; }
+  .toast { bottom: 28px; max-width: 420px; } .app-open .toast { left: calc(50% + 116px); }
+}
+
+/* Fereastră îngustă: titlurile n-ar încăpea în zile, rămân punctele */
+@media (min-width: 900px) and (max-width: 1179px) and (min-height: 500px) {
+  .cal .day { align-items: center; justify-content: center; gap: 4px; padding: 0; }
+  .cal .day .only-m { display: flex !important; } .cal .day .only-d { display: none !important; }
+  .day[aria-pressed='true'] .only-m > * { background: var(--mu) !important; }
+  .cal .day-n { align-self: center; } .cal .wk { text-align: center; } .cal .wk span { padding: 0; }
+}
+
+@media (min-width: 1600px) and (min-height: 500px) {
+  .app .page.cal { max-width: 1560px; } .app .page:not(.cal, .solo, .focus) { margin-left: max(0px, (100% - 1560px) / 2); } /* titlul stă în același loc pe toate ecranele */ .cal .split { grid-template-columns: minmax(0, 1fr) 360px; }
+  .day-h { display: inline; font-weight: 500; opacity: .75; }
+}
+
+/* Mausul: ce se poate apăsa răspunde înainte de clic */
+@media (hover: hover) and (pointer: fine) {
+  button.card:hover, .chip:not([aria-pressed='true']):not(:disabled):hover, .icon-btn:hover, .btn.secondary:hover { border-color: var(--mu); }
+  .btn:not(.secondary):not(.ghost):not(:disabled):hover { filter: brightness(.92); }
+  .btn.ghost:hover, .icon-btn.plain:hover, .rows button:hover, .side-user:hover { background: var(--s2); }
+  .tab:hover { color: var(--tx); }
+  .day:not([aria-pressed='true']):hover { background: var(--s2); }
+}

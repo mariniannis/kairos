@@ -37,6 +37,11 @@ export function merge3(base: unknown, mine: unknown, theirs: unknown, first = fa
   if (same(mine, theirs)) return mine;
   if (same(base, theirs)) return mine;
   if (same(base, mine)) return theirs;
+  // Profilul corporal șters într-un loc înseamnă acord retras: revine doar dacă în celălalt ai fost de acord din nou, după aceea.
+  if (key === 'body' && isObj(base) && (mine === null || theirs === null)) {
+    const left = (mine ?? theirs) as Obj;
+    return Number(left.consent ?? 0) > Number(base.consent ?? 0) ? left : null;
+  }
   if (COUNTERS.has(key) && typeof mine === 'number' && typeof theirs === 'number') return Math.max(0, mine + theirs - (typeof base === 'number' ? base : 0));
   if (Array.isArray(mine) && Array.isArray(theirs)) {
     const scalars = [...mine, ...theirs].every((x) => typeof x !== 'object');
@@ -59,6 +64,7 @@ export function merge3(base: unknown, mine: unknown, theirs: unknown, first = fa
       const v = pick(b[k], mine[k], theirs[k], first, k);
       if (v !== undefined) out[k] = v;
     }
+    if (out.body === null && [b, mine, theirs].some((o) => isObj(o.body))) out.weights = []; // cântăririle pleacă odată cu profilul
     return out;
   }
   return first ? theirs : mine;

@@ -10,7 +10,7 @@ export const itemName = (it: MealItem) => it.d?.n ?? FOODS[it.k]?.n ?? 'Aliment'
 export const itemKcal = (it: MealItem) => ((it.d ?? FOODS[it.k])?.k ?? 0) * it.g / 100;
 export interface Meal { id: string; at: number; slot: Slot; name: string; items: MealItem[] }
 export type Goal = 'slabeste' | 'mentine' | 'masa';
-export interface Body { sex: 'm' | 'f'; age: number; height: number; weight: number; activity: number; goal: Goal; noNumbers: boolean }
+export interface Body { sex: 'm' | 'f'; age: number; height: number; weight: number; activity: number; goal: Goal; noNumbers: boolean; /** Când ai fost de acord cu păstrarea datelor despre corp (GDPR art. 9). */ consent?: number }
 export interface Macros { k: number; p: number; c: number; f: number; fi: number }
 
 export const slotFor = (h: number): Slot => (h < 11 ? 'mic' : h < 16 ? 'pranz' : h < 18 ? 'gustare' : 'cina');

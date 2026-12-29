@@ -70,7 +70,7 @@ function MoneyView({ money, setMoney }: { money: Money; setMoney: Props['setMone
   const d0 = new Date(now);
   const dayAt = (i: number) => new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - (6 - i));
   return (
-    <>
+    <div className="split money"><div>
       <div className="card in" style={{ ['--i' as string]: 1, display: 'flex', alignItems: 'center', gap: 18 }}>
         <KaiRing p={money.budget ? st.month / money.budget : 0} color={over ? 'var(--bad)' : 'var(--ok)'}><Kai hold="money" mood={over ? 'worried' : 'happy'} size={82} interactive eventKey={money.expenses.length} /></KaiRing>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -87,7 +87,7 @@ function MoneyView({ money, setMoney }: { money: Money; setMoney: Props['setMone
         </div>
         {err && <p id="mx-err" role="alert" style={{ margin: 0, color: 'var(--bad)', fontSize: 14 }}>{err}</p>}
       </form>
-
+      </div><div className="b">
       {st.days7.filter((v) => v > 0).length > 1 && <div className="card in" style={{ ['--i' as string]: 2, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
           {[['Azi', st.today], ['Medie pe zi', st.avg7]].map(([l, v]) => (
@@ -126,21 +126,27 @@ function MoneyView({ money, setMoney }: { money: Money; setMoney: Props['setMone
         </section>
       )}
 
+      </div><div className="c">
+      {money.expenses.length === 0 && <p className="card sub only-d empty">Aici vezi pe ce se duc banii.</p>}
       {today.length > 0 && <section aria-label="Azi" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{today.map((x) => <ExpenseRow key={x.id} x={x} onDelete={() => del(x)} />)}</section>}
       {money.expenses.length > today.length && <button type="button" className="link-btn" style={{ alignSelf: 'center' }} onClick={() => setAll(true)}>Istoric</button>}
       {all && <HistorySheet expenses={money.expenses} onDelete={del} onClose={() => setAll(false)} />}
       {budget && <BudgetSheet value={money.budget} onClose={() => setBudget(false)} onSave={(b) => { setMoney((m) => ({ ...m, budget: b })); setBudget(false); }} />}
-    </>
+    </div></div>
   );
 }
 
+/** Ce ai scris, fără suma care apare oricum în dreapta: „Mega 87 lei” → „Mega”. */
+const noteOf = (x: Expense) => cap((x.note ?? '').replace(/(\d+(?:[.,]\d+)?)\s*(?:lei|ron)?(?!\p{L})/giu, (all, n: string) => (Number(n.replace(',', '.')) === x.amt ? '' : all)).replace(/\s+/g, ' ').trim());
+
 function ExpenseRow({ x, onDelete, date }: { x: Expense; onDelete: () => void; date?: boolean }) {
   const d = new Date(x.at);
+  const note = noteOf(x);
   return (
     <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 6px 6px 16px' }}>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{x.note ?? x.cat}</span>
-        <span className="sub">{x.note ? `${x.cat} · ` : ''}{date ? `${d.getDate()} ${MS[d.getMonth()]}` : hm(x.at)}</span>
+        <span style={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{note || x.cat}</span>
+        <span className="sub">{note ? `${x.cat} · ` : ''}{date ? `${d.getDate()} ${MS[d.getMonth()]}` : hm(x.at)}</span>
       </span>
       <span className="num" style={{ fontWeight: 700, flex: 'none' }}>{lei(x.amt)}</span>
       <button type="button" className="icon-btn plain press" aria-label={`Șterge ${x.note ?? x.cat}`} onClick={onDelete}><Icon d={I.trash} size={18} /></button>
@@ -187,7 +193,7 @@ function FoodView({ food, setFood }: { food: FoodData; setFood: Props['setFood']
   const day0 = startOfDay(now);
   const meals = food.meals.filter((m) => m.at >= day0).sort((a, b) => a.at - b.at);
   const eaten = nut(meals.flatMap((m) => m.items));
-  const tg = food.body ? targets(food.body) : null;
+  const tg = food.body?.consent ? targets(food.body) : null; // fără acordul tău, datele despre corp nu se folosesc
   const preview = useMemo(() => (text.trim() ? parseFood(text) : null), [text]);
 
   const slot = slotPick ?? slotFor(new Date(now).getHours());
@@ -205,7 +211,7 @@ function FoodView({ food, setFood }: { food: FoodData; setFood: Props['setFood']
   const hide = food.body?.noNumbers;
 
   return (
-    <>
+    <div className="split"><div>
       <div className="card in" style={{ ['--i' as string]: 1, display: 'flex', alignItems: 'center', gap: 18 }}>
         <KaiRing p={tg && !hide ? pct(eaten.k, tg.k) : 0} color={tg && !hide && eaten.k > tg.k * 1.05 ? 'var(--bad)' : 'var(--kaiG)'}><Kai hold="food" mood={meals.length ? 'happy' : 'calm'} size={82} interactive eventKey={meals.length} /></KaiRing>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -249,7 +255,8 @@ function FoodView({ food, setFood }: { food: FoodData; setFood: Props['setFood']
         {preview && preview.unknown.length > 0 && <button type="button" className="chip press" style={{ alignSelf: 'flex-start' }} onClick={() => setManual(preview.unknown.join(' '))}><Icon d={I.plus} size={14} />Adaugă „{preview.unknown.join(', ')}” manual</button>}
         {preview && preview.items.length > 0 && <><SlotPicker value={slot} onChange={setSlotPick} /><button type="submit" className="btn press">Adaugă</button></>}
       </form>
-
+      </div><div>
+      {meals.length === 0 && <p className="card sub only-d empty">Aici apar mesele de azi.</p>}
       {SLOTS.map(([slot, label]) => {
         const ms = meals.filter((m) => m.slot === slot);
         if (!ms.length) return null;
@@ -268,16 +275,16 @@ function FoodView({ food, setFood }: { food: FoodData; setFood: Props['setFood']
       })}
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="btn ghost press" style={{ flex: 1 }} onClick={() => (tg ? setPlan(true) : setProfile('plan'))}>Plan pe azi</button>
-        <button type="button" className="btn ghost press" style={{ flex: 1 }} onClick={() => setProfile('only')}>Profil</button>
+        <button type="button" className="btn ghost press act" style={{ flex: 1 }} onClick={() => (tg ? setPlan(true) : setProfile('plan'))}>Plan pe azi</button>
+        <button type="button" className="btn ghost press act" style={{ flex: 1 }} onClick={() => setProfile('only')}>Profil</button>
       </div>
 
-      {profile && <ProfileSheet body={food.body} onClose={() => setProfile('')} onSave={(b) => { setFood((f) => ({ ...f, body: b, weights: [...f.weights, { at: Date.now(), kg: b.weight }].slice(-400) })); if (profile === 'plan') setPlan(true); setProfile(''); }} />}
+      {profile && <ProfileSheet onDelete={() => { setFood((f) => ({ ...f, body: null, weights: [] })); setProfile(''); toast({ text: 'Profil șters' }); }} body={food.body} onClose={() => setProfile('')} onSave={(b) => { setFood((f) => ({ ...f, body: b, weights: [...f.weights, { at: Date.now(), kg: b.weight }].slice(-400) })); if (profile === 'plan') setPlan(true); setProfile(''); }} />}
       {plan && tg && <PlanSheet kind={food.plan} kcal={tg.k} hide={!!hide} onKind={(k) => setFood((f) => ({ ...f, plan: k }))} onClose={() => setPlan(false)}
         onLog={log} />}
       {scan && <ScanSheet hide={!!hide} onClose={() => setScan(false)} onSave={(sl, n, it) => { log(sl, n, it); setScan(false); }} />}
       {manual !== null && <ManualSheet name={manual} onClose={() => setManual(null)} onSave={(n, k, p) => { log(slot, [text.trim() && preview?.items.length ? text.trim() : n].join(''), [...(preview?.items ?? []), customItem(n, k, p)]); setManual(null); setText(''); setSlotPick(null); }} />}
-    </>
+    </div></div>
   );
 }
 
@@ -300,7 +307,7 @@ function ManualSheet({ name, onClose, onSave }: { name: string; onClose: () => v
   );
 }
 
-function ProfileSheet({ body, onClose, onSave }: { body: Body | null; onClose: () => void; onSave: (b: Body) => void }) {
+function ProfileSheet({ body, onClose, onSave, onDelete }: { onDelete: () => void; body: Body | null; onClose: () => void; onSave: (b: Body) => void }) {
   const [b, setB] = useState<Body>(body ?? { sex: 'm', age: 20, height: 175, weight: 70, activity: 1.375, goal: 'mentine', noNumbers: false });
   // Textul rămâne exact cum îl scrii („70,5”); numărul se calculează alături.
   const [raw, setRaw] = useState({ age: String(b.age), height: String(b.height), weight: String(b.weight).replace('.', ',') });
@@ -314,7 +321,7 @@ function ProfileSheet({ body, onClose, onSave }: { body: Body | null; onClose: (
       {(b[k] < min || b[k] > max) && <span style={{ color: 'var(--bad)', fontSize: 12 }}>{min}–{max}</span>}
     </label>
   );
-  const valid = b.age >= 14 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 30 && b.weight <= 300;
+  const valid = !!b.consent && b.age >= 16 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 30 && b.weight <= 300;
   const seg = <T extends string | number>(val: T, opts: [T, string][], on: (v: T) => void, label: string, two = false) => (
     <div role="radiogroup" aria-label={label} style={{ display: 'grid', gap: 6, gridTemplateColumns: `repeat(${two ? 2 : opts.length}, minmax(0, 1fr))` }}>
       {opts.map(([v, l]) => <button key={String(v)} type="button" role="radio" aria-checked={val === v} className="chip press" onClick={() => on(v)} style={{ flex: 1, minHeight: 44, justifyContent: 'center', background: val === v ? 'var(--btn)' : undefined, color: val === v ? 'var(--btnTx)' : undefined }}>{l}</button>)}
@@ -324,14 +331,17 @@ function ProfileSheet({ body, onClose, onSave }: { body: Body | null; onClose: (
     <Sheet title="Profil" labelId="pf-t" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {seg(b.sex, [['m', 'Bărbat'], ['f', 'Femeie']], (v) => setB({ ...b, sex: v }), 'Sex')}
-        <div style={{ display: 'flex', gap: 8 }}>{num('age', 14, 100, 'Vârstă', 'ani')}{num('height', 120, 230, 'Înălțime', 'cm')}{num('weight', 30, 300, 'Greutate', 'kg')}</div>
+        <div style={{ display: 'flex', gap: 8 }}>{num('age', 16, 100, 'Vârstă', 'ani')}{num('height', 120, 230, 'Înălțime', 'cm')}{num('weight', 30, 300, 'Greutate', 'kg')}</div>
         <span className="sub" style={{ fontSize: 13 }}>Activitate</span>
         {seg(b.activity, [[1.2, 'Sedentar'], [1.375, 'Ușoară'], [1.55, 'Moderată'], [1.725, 'Intensă']], (v) => setB({ ...b, activity: v }), 'Activitate', true)}
         <span className="sub" style={{ fontSize: 13 }}>Obiectiv</span>
         {seg(b.goal, [['slabeste', 'Slăbesc'], ['mentine', 'Mențin'], ['masa', 'Masă']], (v) => setB({ ...b, goal: v }), 'Obiectiv')}
         <Checkbox value={b.noNumbers} onChange={(v) => setB({ ...b, noNumbers: v })}>Fără cifre, doar obiceiuri</Checkbox>
+        {!body?.consent && <Checkbox value={!!b.consent} onChange={(v) => setB({ ...b, consent: v ? Date.now() : undefined })}>Sunt de acord ca Kairos să păstreze în contul meu datele de mai sus și istoricul greutății, care pot spune ceva despre sănătatea mea, ca să-mi calculeze ținta și s-o compare cu mesele mele. Îmi pot retrage acordul oricând, de aici.</Checkbox>}
         {valid && !b.noNumbers && <p className="sub" style={{ margin: 0 }}>Ținta ta: <b className="num">{targets(b).k.toLocaleString("ro-RO")} kcal</b> pe zi</p>}
         <button type="button" className="btn press" disabled={!valid} onClick={() => onSave(b)}>Salvează</button>
+        {!b.consent && <p className="sub" style={{ margin: 0, fontSize: 13 }}>Bifează acordul ca să poți salva.</p>}
+        {body && <button type="button" className="link-btn" style={{ alignSelf: 'center', color: 'var(--bad)' }} onClick={onDelete}>Retrag acordul și șterg profilul</button>}
         <p className="sub" style={{ margin: 0, fontSize: 12 }}>Estimare orientativă, nu sfat medical.</p>
       </div>
     </Sheet>

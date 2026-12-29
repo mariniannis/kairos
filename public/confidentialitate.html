@@ -1,32 +1,69 @@
 <!doctype html>
 <html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidențialitate · Kairos</title><link rel="stylesheet" href="/confidentialitate.css"></head>
 <body>
-<h1>Ce face Kairos cu datele tale</h1>
-<p>Kairos e o aplicație personală. Nu are reclame, nu urmărește și nu vinde date.</p>
-<h2>Pe telefonul tău</h2>
-<p>Temele, cheltuielile, mesele și progresul la învățat stau criptate pe acest dispozitiv. Le ștergi din Cont, „Ieși și șterge datele de pe acest dispozitiv”.</p>
-<h2>Pe server, dacă îți faci cont online</h2>
+<nav aria-label="Informații legale"><a href="/">Kairos</a> · <a href="/termeni.html">Termeni</a> · <a href="/confidentialitate.html" aria-current="page">Confidențialitate</a> · <a href="/cookies.html">Cookies</a></nav>
+<main>
+<h1>Confidențialitate</h1>
+<p class="data">În vigoare din 29 decembrie 2026</p>
+<p>Kairos nu are reclame, nu te urmărește și nu vinde date. Mai jos scrie ce date folosim, de ce, cât le păstrăm și ce poți face cu ele.</p>
+<h2>Cine răspunde de date</h2>
+<p>Kairos e un proiect personal, gratuit, aflat în testare închisă și administrat de persoana care l-a creat. Numele și adresa ei de contact vor fi trecute aici înainte ca aplicația să fie deschisă altor persoane.</p>
+<h2>Ce date folosim și de ce</h2>
+<div class="tabel"><table>
+<thead><tr><th>Date</th><th>De ce</th><th>Temei (GDPR)</th></tr></thead>
+<tbody>
+<tr><td>Email, username, parola sub formă de hash, versiunea termenilor acceptați</td><td>Ca să ai cont și să intri în el</td><td>Contractul cu tine, art. 6 (1) b</td></tr>
+<tr><td>Email, nume, linkul pozei și identificatorul Google, dacă te conectezi cu Google sau legi Google Calendar</td><td>Ca să te recunoaștem la conectare și să legăm calendarul de contul tău</td><td>Contractul cu tine, art. 6 (1) b</td></tr>
+<tr><td>Teme, calendar, cheltuieli, mese, planuri și progres la învățat, setări</td><td>Ca să le vezi pe toate dispozitivele tale</td><td>Contractul cu tine, art. 6 (1) b</td></tr>
+<tr><td>Vârstă, sex, înălțime, greutate și istoricul ei, nivel de activitate, obiectiv, opțiunea „Fără cifre”</td><td>Ca să-ți calculăm ținta zilnică. Pot spune ceva despre sănătatea ta, deci profilul se salvează doar cu acordul tău explicit</td><td>Consimțământ, art. 6 (1) a și art. 9 (2) a</td></tr>
+<tr><td>Linkul calendarului ASE, dacă îl legi</td><td>Ca să aducem termenele de la ASE. Cu acest link nu se poate intra în contul tău, dar cine îl are îți poate vedea calendarul</td><td>Contractul cu tine, art. 6 (1) b</td></tr>
+<tr><td>Evenimentele din Google Calendar, dacă îl legi</td><td>Ca să ți le arătăm. Le citim direct pe dispozitiv și nu le salvăm pe server</td><td>Contractul cu tine, art. 6 (1) b</td></tr>
+<tr><td>Abilitatea, răspunsurile, întrebările, planul și progresul la învățat, poza cu mâncarea</td><td>Ca AI-ul să facă sau să schimbe planul, să răspundă ori să estimeze caloriile, doar când îi ceri. Citatul zilei se cere automat, fără date despre tine</td><td>Contractul cu tine, art. 6 (1) b</td></tr>
+<tr><td>Zilele, orele, fusul orar și cheile de notificare</td><td>Ca să-ți trimitem mementouri. Notificările nu spun ce înveți</td><td>Consimțământ, art. 6 (1) a</td></tr>
+<tr><td>Adresa IP și browserul la conectare și pe durata sesiunii, username-ul la încercările de conectare, consumul AI pe zi</td><td>Ca nimeni să nu-ți ghicească parola și să nu depășim bugetul</td><td>Interes legitim în securitate, art. 6 (1) f</td></tr>
+<tr><td>Adresa IP, către YouTube, Wikimedia și Have I Been Pwned</td><td>Ca să vezi imaginile și să nu folosești o parolă compromisă</td><td>Interes legitim, art. 6 (1) f</td></tr>
+</tbody></table></div>
+<p>Emailul, username-ul și parola sunt obligatorii pentru un cont cu parolă. La contul Google, username-ul se creează automat. Restul completezi doar dacă vrei. Nu luăm decizii automate cu efecte juridice asupra ta.</p>
+<h2>Cum sunt protejate</h2>
+<p>Pe dispozitiv, ce introduci în aplicație stă criptat. Pe drum sunt protejate prin HTTPS. Pe server, doar contul tău le poate citi, dar nu sunt criptate cap la cap: cine administrează serverul le poate vedea tehnic.</p>
+<h2>Cine le mai primește</h2>
+<div class="tabel"><table>
+<thead><tr><th>Serviciu</th><th>Ce primește</th></tr></thead>
+<tbody>
+<tr><td>Supabase</td><td>Contul și datele sincronizate, pe un server din Frankfurt, Germania</td></tr>
+<tr><td>Cloudflare</td><td>Adresa IP și cererile obișnuite, ca să-ți trimită aplicația</td></tr>
+<tr><td>Anthropic (Irlanda)</td><td>Ce scrii pentru Kai și poza cu mâncarea, fără locație și alte metadate. Nu îi trimitem emailul sau numele tău, dar vede ce scrii tu. Pentru planuri și răspunsuri poate căuta pe web, pornind de la ce ai scris. Nu își antrenează modelele cu aceste date. Le poate păstra până la 30 de zile, iar conținutul semnalat ca abuz mai mult</td></tr>
+<tr><td>ASE (online.ase.ro)</td><td>Linkul calendarului tău, trimis de serverul nostru ca să primim termenele</td></tr>
+<tr><td>Google</td><td>Conectarea cu Google și citirea calendarului, dacă le folosești. YouTube îți vede adresa IP când se încarcă imaginea unui videoclip din plan</td></tr>
+<tr><td>Wikimedia Commons</td><td>Căutarea și adresa IP, când apeși „Arată poze”</td></tr>
+<tr><td>Have I Been Pwned</td><td>Primele 5 caractere din hash-ul unei parole noi și adresa IP, ca să aflăm dacă parola a apărut într-o breșă. Parola nu ajunge la ei</td></tr>
+<tr><td>Apple, Google, Mozilla sau Microsoft</td><td>Notificarea criptată, dacă pornești mementourile</td></tr>
+</tbody></table></div>
+<p>Unele dintre aceste companii pot prelucra date și în afara Spațiului Economic European, de exemplu în SUA. Pentru furnizorii care lucrează pentru noi (Supabase, Cloudflare, Anthropic) se aplică clauzele contractuale standard ale Comisiei Europene sau o decizie de adecvare. YouTube, Wikimedia și Have I Been Pwned primesc adresa IP direct de la browserul tău și o prelucrează după regulile lor. Ne poți cere o copie a garanțiilor folosite.</p>
+<h2>Datele din Google</h2>
+<p>Când te conectezi cu Google sau legi Google Calendar, primim emailul, numele, linkul pozei de profil și identificatorul contului, pe care le păstrăm în contul tău. În plus, cerem dreptul de a citi calendarul, fără să putem schimba ceva în el. Folosim evenimentele numai ca să ți le arătăm, nu le dăm mai departe, nu le folosim pentru reclame și nici pentru antrenarea unui AI. Kairos respectă <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, inclusiv cerințele Limited Use. Poți retrage accesul oricând din <a href="https://myaccount.google.com/permissions" rel="noopener">contul Google</a>.</p>
+<h2>Cât le păstrăm</h2>
 <ul>
-<li>Supabase ține emailul, numele de utilizator și parola sub formă de hash. Parola ajunge acolo criptată pe drum (HTTPS), doar când te conectezi sau o schimbi.</li>
-<li>Temele, cheltuielile, mesele, greutatea și progresul la învățat se păstrează în contul tău, ca să le vezi pe toate dispozitivele. Regulile bazei de date lasă doar contul tău să le citească. Nu sunt criptate cap la cap: cine administrează serverul le poate vedea.</li>
-<li>Dacă legi calendarul ASE, păstrăm linkul lui în cont și îl folosim ca să citim termenele. Linkul nu dă acces la contul tău de la ASE. Îl poți opri din Cont.</li>
-<li>La conectarea cu numele de utilizator reținem încercările împreună cu adresa IP, ca să oprim ghicirea parolei. Se șterg după o zi, la următoarea conectare.</li>
-<li>Numărăm cât folosești AI-ul pe zi, ca să nu depășească bugetul.</li>
-<li>Dacă pornești notificările, serverul păstrează zilele, orele, fusul orar și cheile de notificare ale telefonului. Notificările nu conțin ce înveți.</li>
-<li>Din Cont poți șterge definitiv contul online, cu tot ce ține de el.</li>
+<li>Datele din cont: până le ștergi tu sau îți ștergi contul.</li>
+<li>Profilul despre corp: până îți retragi acordul din Viață, Profil.</li>
+<li>Sesiunile (adresa IP, browserul, data): până ieși din cont, sesiunea e închisă de sistem sau îți ștergi contul.</li>
+<li>Încercările de conectare cu username (username-ul și adresa IP): o zi. Se șterg la prima conectare cu username făcută de oricine după acest termen.</li>
+<li>Abonamentul la notificări: până le oprești pe acel dispozitiv, ieși din cont de acolo sau îți ștergi contul.</li>
+<li>Consumul AI pe zi: până îți ștergi contul.</li>
+<li>Poza cu mâncarea și evenimentele Google: nu le salvăm pe server.</li>
 </ul>
-<h2>Când întrebi AI-ul</h2>
+<h2>Drepturile tale</h2>
 <ul>
-<li>Pentru planuri și întrebări, ce scrii despre abilitatea ta ajunge la Anthropic, care rulează modelul AI.</li>
-<li>Poza cu mâncarea ajunge tot la Anthropic, care o poate păstra o perioadă limitată, conform regulilor sale. Locația și celelalte metadate sunt scoase înainte. Kairos nu salvează poza.</li>
-<li>O dată pe zi, serverul caută pe net citatul zilei. Cererea nu conține date despre tine.</li>
+<li>Vezi și iei datele (acces și portabilitate): Cont, „Descarcă datele mele”. Fișierul are ce ai introdus în aplicație, fără cheia din linkul ASE. Pentru sesiuni, consumul AI, notificări și versiunea termenilor, ne scrii.</li>
+<li>Le corectezi: direct în aplicație.</li>
+<li>Le ștergi: Cont, „Șterge contul definitiv”.</li>
+<li>Îți retragi acordul oricând: din Profil pentru datele despre corp, din Mementouri pentru notificări. Ce s-a făcut până atunci rămâne legal.</li>
+<li>Ceri restricționarea sau te opui prelucrării bazate pe interes legitim. Răspundem în cel mult o lună.</li>
+<li>Depui plângere la <a href="https://www.dataprotection.ro" rel="noopener">ANSPDCP</a>, B-dul G-ral. Gheorghe Magheru 28-30, sector 1, București, sau te adresezi instanței.</li>
 </ul>
-<h2>Alte servicii</h2>
-<ul>
-<li>Google Calendar: citim evenimentele ca să ți le arătăm. Nu le modificăm și nu le salvăm.</li>
-<li>Wikimedia Commons: primește căutarea când apeși „Arată poze”.</li>
-<li>YouTube: încarcă imaginea de copertă a videoclipurilor din plan.</li>
-<li>Have I Been Pwned: primește primele 5 caractere din hash-ul parolei noi, ca să aflăm dacă a apărut într-o breșă. Parola în sine nu ajunge la ei.</li>
-</ul>
-<p><a href="/">Înapoi la Kairos</a></p>
+<h2>Vârsta</h2>
+<p>Kairos e pentru persoane de cel puțin 16 ani. Dacă aflăm că un cont aparține cuiva mai mic, îl ștergem.</p>
+<h2>Schimbări</h2>
+<p>Dacă schimbăm ceva important, îți arătăm un mesaj la deschiderea aplicației, înainte să se aplice. Unde e nevoie de acordul tău, ți-l cerem din nou.</p>
+</main>
 </body></html>

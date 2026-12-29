@@ -6,7 +6,13 @@ import { argon2id, argon2Verify } from 'hash-wasm';
 import { db } from './db';
 import type { Doc, Remote } from './sync';
 
-export interface AuthUser { id: string; email: string; username: string; google: boolean }
+/** Versiunea termenilor acceptați la crearea contului; se schimbă odată cu public/termeni.html. */
+export const TERMS = '2026-12-29';
+/** De când se aplică versiunea de mai sus și ce aduce nou, pe scurt. Cel puțin 30 de zile după publicare. */
+export const TERMS_FROM = '2026-12-29';
+export const TERMS_NEW = 'Prima versiune a termenilor și a politicii de confidențialitate.';
+
+export interface AuthUser { id: string; email: string; username: string; google: boolean; /** Ce versiune a termenilor a acceptat; lipsă = niciuna (de ex. cont nou cu Google). */ terms?: string }
 export type AuthErr =
   | 'BAD_LOGIN' | 'USERNAME_TAKEN' | 'EMAIL_TAKEN' | 'WEAK' | 'RATE' | 'NETWORK' | 'NO_SERVER' | 'CONFIRM_EMAIL' | 'REAUTH' | 'UNKNOWN';
 export class AuthError extends Error { code: AuthErr; constructor(code: AuthErr) { super(code); this.code = code; } }
@@ -19,6 +25,9 @@ export interface Auth {
   signInWithGoogle(remember: boolean): Promise<void>;
   /** Leagă Google la contul deschis (nu schimbă contul, chiar dacă adresa Gmail e alta). */
   connectGoogle(): Promise<void>;
+  /** Are serverul Google pornit? null = nu știm acum (fără net). */
+  googleReady(): Promise<boolean | null>;
+  acceptTerms(): Promise<void>;
   /** Șterge definitiv contul de pe server. */
   deleteAccount(password: string): Promise<void>;
   sendReset(email: string): Promise<void>;
@@ -95,10 +104,10 @@ function supaUser(s: Session | null): AuthUser | null {
   if (!u) return null;
   const md = u.user_metadata ?? {};
   const google = u.app_metadata?.provider === 'google';
-  return { id: u.id, email: u.email ?? '', username: md.username ?? md.name ?? (u.email ?? '').split('@')[0], google };
+  return { id: u.id, email: u.email ?? '', username: md.username ?? md.name ?? (u.email ?? '').split('@')[0], google, terms: typeof md.terms === 'string' ? md.terms : undefined };
 }
 
-function mapSupaErr(e: { message?: string; status?: number; code?: string } | null): AuthError {
+export function mapSupaErr(e: { name?: string; message?: string; status?: number; code?: string } | null): AuthError {
   const m = (e?.message ?? '').toLowerCase();
   if (e?.status === 429 || m.includes('rate')) return new AuthError('RATE');
   if (m.includes('invalid login') || m.includes('invalid credentials')) return new AuthError('BAD_LOGIN');
@@ -107,7 +116,8 @@ function mapSupaErr(e: { message?: string; status?: number; code?: string } | nu
   if (m.includes('weak') || m.includes('pwned') || e?.code === 'weak_password') return new AuthError('WEAK');
   if (m.includes('reauth')) return new AuthError('REAUTH');
   if (m.includes('email not confirmed')) return new AuthError('CONFIRM_EMAIL');
-  if (m.includes('fetch') || m.includes('network')) return new AuthError('NETWORK');
+  // Safari spune „Load failed” când nu e net.
+  if (m.includes('fetch') || m.includes('network') || m.includes('load failed') || e?.status === 0 || e?.name === 'AuthRetryableFetchError') return new AuthError('NETWORK');
   return new AuthError('UNKNOWN');
 }
 
@@ -174,7 +184,7 @@ export class SupabaseAuth implements Auth {
   async signUp({ username, email, password, remember }: { username: string; email: string; password: string; remember: boolean }) {
     const u = normUser(username);
     setRemember(remember);
-    const { data, error } = await this.sb.auth.signUp({ email: email.trim(), password: normPw(password), options: { data: { username: u }, emailRedirectTo: location.origin } });
+    const { data, error } = await this.sb.auth.signUp({ email: email.trim(), password: normPw(password), options: { data: { username: u, terms: TERMS }, emailRedirectTo: location.origin } });
     if (error) throw mapSupaErr(error);
     // Dacă emailul există deja, Supabase întoarce un user fără identități și trimite un email proprietarului.
     // Răspundem la fel ca pentru un cont nou („verifică emailul”), ca să nu dezvăluim cine are cont.
@@ -211,6 +221,16 @@ export class SupabaseAuth implements Auth {
       },
     });
     if (error) throw mapSupaErr(error);
+  }
+  async acceptTerms() {
+    const { error } = await this.sb.auth.updateUser({ data: { terms: TERMS } });
+    if (error) throw mapSupaErr(error);
+  }
+  async googleReady() {
+    try {
+      const r = await fetch(`${this.url}/auth/v1/settings`, { headers: { apikey: this.key } });
+      return r.ok ? ((await r.json()) as { external?: { google?: boolean } }).external?.google === true : null;
+    } catch { return null; }
   }
   async connectGoogle() {
     const user = this.session?.user;
@@ -366,6 +386,8 @@ class LocalAuth implements Auth {
     return this.start(u, remember);
   }
   async signInWithGoogle(): Promise<void> { throw new AuthError('NO_SERVER'); }
+  async googleReady() { return false; }
+  async acceptTerms() { /* contul local acceptă termenii la creare */ }
   async connectGoogle(): Promise<void> { throw new AuthError('NO_SERVER'); }
   hasPassword() { return true; }
   async deleteAccount(): Promise<void> { throw new AuthError('NO_SERVER'); }

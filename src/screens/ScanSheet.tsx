@@ -91,7 +91,7 @@ export function ScanSheet({ hide, onClose, onSave }: { hide: boolean; onClose: (
           <div className="say"><Kai hold="food" mood="happy" size={88} /><p className="bubble pop">{note || 'Arată-mi farfuria de sus, cu tot cu tacâmuri.'}</p></div>
           <button type="button" className="btn press" onClick={() => pick(cam)}><Icon d={I.cam} size={22} /> Fă o poză</button>
           <button type="button" className="btn secondary press" onClick={() => pick(gal)}><Icon d={I.img} size={18} /> Alege din galerie</button>
-          <p className="sub" style={{ margin: 0 }}>{auth.remote ? 'Poza merge la serviciul AI (Anthropic) doar pentru analiză. Kairos nu o salvează.' : 'Fă poza, apoi scrie ce e în farfurie. Eu calculez.'}</p>
+          <p className="sub" style={{ margin: 0 }}>{auth.remote ? 'Poza merge la serviciul AI (Anthropic) doar pentru analiză. Kairos nu o salvează. Caloriile sunt o estimare făcută de AI.' : 'Fă poza, apoi scrie ce e în farfurie. Eu calculez.'}</p>
         </>
       )}
       {photo && phase !== 'pick' && <div className={`scan${phase === 'busy' ? ' on' : ''}`}><img src={photo} alt="Masa ta" /></div>}
