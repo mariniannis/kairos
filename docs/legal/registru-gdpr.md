@@ -26,13 +26,13 @@ Persoane vizate, la toate: utilizatorii Kairos, de cel puțin 16 ani.
 | Activitate | Scop | Date | Temei | Destinatari | Transfer în afara SEE | Păstrare |
 |---|---|---|---|---|---|---|
 | Cont | crearea contului și conectarea | email, username, hash parolă, versiunea termenilor | 6(1)b | Supabase (Frankfurt) | posibil, prin furnizor: SCC | până la ștergerea contului |
-| Identitate Google | recunoașterea la conectare, legarea calendarului | email, nume, link poză, identificator | 6(1)b | Google, Supabase | posibil: decizie de adecvare sau SCC | până la ștergerea contului |
+| Identitate Google | recunoașterea la conectare | email, nume, link poză, identificator | 6(1)b | Google, Supabase | posibil: decizie de adecvare sau SCC | până la ștergerea contului |
 | Sesiuni | menținerea conectării și securitatea contului | IP, browser, dată | 6(1)f | Supabase (`auth.sessions`) | posibil: SCC | până la ieșire sau ștergerea contului |
 | Sincronizare | aceleași date pe toate dispozitivele | teme, bani, mese, învățat, setări | 6(1)b | Supabase (`docs`) | posibil: SCC | până la ștergerea contului |
 | Termene ASE | aducerea termenelor | linkul calendarului, termenele (sursă: ASE, art. 14) | 6(1)b | ASE, Supabase | nu, la ASE | până la ștergerea linkului sau a contului |
 | Profil corporal | calcularea țintei zilnice și compararea cu mesele | vârstă, sex, înălțime, greutate și istoricul ei, activitate, obiectiv, „Fără cifre” | 6(1)a și 9(2)a | Supabase (`docs`) | posibil: SCC | până la retragerea acordului sau ștergerea contului |
 | Kai | planuri, răspunsuri, estimarea caloriilor | abilitate, răspunsuri, întrebări, plan, progres, poze cu mâncare | 6(1)b | Anthropic Ireland | da: SCC | până la 30 de zile la Anthropic |
-| Google Calendar | afișarea evenimentelor | evenimente, doar citire | 6(1)b | Google (sursă) | posibil | nu se salvează pe server |
+| Google Calendar | afișarea evenimentelor | evenimente, doar citire | 6(1)b | Google (sursă) | posibil | nu se salvează; adresa contului legat stă doar pe dispozitiv, până la ieșire |
 | Mementouri | trimiterea mementourilor | abonament push, ore, fus orar | 6(1)a | Supabase (`push_subs`), Apple, Google, Mozilla, Microsoft | posibil | până la oprire |
 | Protecția contului | oprirea ghicirii parolelor | IP, username, număr de eșecuri | 6(1)f | Supabase (`login_attempts`) | posibil: SCC | o zi, șters la următoarea conectare cu username |
 | Parole compromise | evitarea parolelor apărute în breșe | 5 caractere din hash, IP | 6(1)f | Have I Been Pwned | posibil | nu păstrăm nimic |

@@ -5,6 +5,7 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { argon2id, argon2Verify } from 'hash-wasm';
 import { db } from './db';
 import type { Doc, Remote } from './sync';
+import { forgetGoogle, leaveForGoogle, takeGoogle } from './google';
 
 /** Versiunea termenilor acceptați la crearea contului; se schimbă odată cu public/termeni.html. */
 export const TERMS = '2026-12-29';
@@ -23,8 +24,8 @@ export interface Auth {
   signUp(a: { username: string; email: string; password: string; remember: boolean }): Promise<AuthUser>;
   signIn(a: { login: string; password: string; remember: boolean }): Promise<AuthUser>;
   signInWithGoogle(remember: boolean): Promise<void>;
-  /** Leagă Google la contul deschis (nu schimbă contul, chiar dacă adresa Gmail e alta). */
-  connectGoogle(): Promise<void>;
+  /** Leagă calendarul oricărui cont Google; contul Kairos rămâne același. `choose` = alege alt cont. */
+  connectGoogle(choose?: boolean): Promise<void>;
   /** Are serverul Google pornit? null = nu știm acum (fără net). */
   googleReady(): Promise<boolean | null>;
   acceptTerms(): Promise<void>;
@@ -67,17 +68,19 @@ export const normPw = (p: string) => p.normalize('NFKC');
 
 let googleAccess: string | null = null; // tokenul Google stă DOAR în memorie, niciodată pe disc
 const googleSubs = new Set<() => void>();
-const setGoogle = (t: string | null) => { if (t !== googleAccess) { googleAccess = t; if (t) localStorage.setItem('kairos.gcal', '1'); googleSubs.forEach((f) => f()); } };
+const setGoogle = (t: string | null) => { if (t !== googleAccess) { googleAccess = t; if (t) localStorage.setItem('kairos.gcal', googleHint() || '1'); googleSubs.forEach((f) => f()); } };
 /** Rămâne după reîncărcare doar faptul că ai legat Google, nu și accesul (el stă numai în memorie). */
-export const hadGoogle = () => localStorage.getItem('kairos.gcal') === '1';
+export const hadGoogle = () => !!localStorage.getItem('kairos.gcal');
+/** Adresa calendarului legat, ca reconectarea să meargă direct pe el. */
+const googleHint = () => { const v = localStorage.getItem('kairos.gcal') ?? ''; return v.includes('@') ? v : ''; };
+export const rememberGoogle = (email: string) => { if (googleAccess && email.includes('@')) localStorage.setItem('kairos.gcal', email); };
 const onGoogleToken = (cb: () => void) => { googleSubs.add(cb); return () => { googleSubs.delete(cb); }; };
 /** Sesiunile din care ai ieșit. O reîmprospătare de token pornită înainte de ieșire nu le mai poate scrie la loc. */
 const gone = new Set<string>();
 const sidOf = (jwt?: string): string => { try { return JSON.parse(atob(jwt!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id ?? ''; } catch { return ''; } };
-const EXPECT = 'kairos.expect'; // contul care a cerut reconectarea la Google
-let otherAccount = false;
-/** true o singură dată, dacă la reconectarea Google s-a ales alt cont. */
-export const tookOtherAccount = () => { const v = otherAccount; otherAccount = false; return v; };
+let refused = false;
+/** true o singură dată, dacă te-ai întors de la Google fără acces la calendar. */
+export const googleRefused = () => { const v = refused; refused = false; return v; };
 const sessionStore = {
   getItem: (k: string) => localStorage.getItem(k) ?? sessionStorage.getItem(k),
   setItem: (k: string, v: string) => {
@@ -141,6 +144,8 @@ export class SupabaseAuth implements Auth {
     this.url = url; this.key = key;
     this.fromLink = recoveryFrom(location.hash);
     if (this.fromLink) history.replaceState(null, '', location.pathname); // tokenul nu rămâne în adresă / istoric
+    const g = takeGoogle();
+    if (g === 'refused') refused = true; else if (g) setGoogle(g.token);
     this.sb = createClient(url, key, { auth: { storage: sessionStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
     this.sb.auth.onAuthStateChange((ev, s) => {
       if (s && gone.has(sidOf(s.access_token))) return;
@@ -173,11 +178,7 @@ export class SupabaseAuth implements Auth {
   async current() {
     await this.consumeEmailLink().catch(() => {});
     const { data } = await this.sb.auth.getSession(); this.session = data.session;
-    const want = sessionStorage.getItem(EXPECT);
-    if (want && data.session) {
-      sessionStorage.removeItem(EXPECT);
-      if (data.session.user.id !== want) { otherAccount = true; void this.signOut(); return null; }
-    }
+    if (!data.session) setGoogle(null); // fără cont deschis, accesul la calendar nu rămâne pentru următorul
     return supaUser(data.session);
   }
   isRecovering() { return this.recovering; }
@@ -193,7 +194,7 @@ export class SupabaseAuth implements Auth {
     return supaUser(data.session)!;
   }
   async signIn({ login, password, remember }: { login: string; password: string; remember: boolean }) {
-    setRemember(remember); sessionStorage.removeItem(EXPECT);
+    setRemember(remember);
     const l = login.trim();
     if (l.includes('@')) {
       const { data, error } = await this.sb.auth.signInWithPassword({ email: l, password: normPw(password) });
@@ -232,14 +233,7 @@ export class SupabaseAuth implements Auth {
       return r.ok ? ((await r.json()) as { external?: { google?: boolean } }).external?.google === true : null;
     } catch { return null; }
   }
-  async connectGoogle() {
-    const user = this.session?.user;
-    if (!user) throw new AuthError('NO_SERVER');
-    const linked = user.identities?.find((i) => i.provider === 'google');
-    if (linked) { sessionStorage.setItem(EXPECT, user.id); return this.signInWithGoogle(remembered(), String(linked.identity_data?.email ?? '') || undefined); }
-    const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: location.origin, scopes: 'https://www.googleapis.com/auth/calendar.readonly' } });
-    if (error) throw mapSupaErr(error);
-  }
+  async connectGoogle(choose = false) { leaveForGoogle(googleHint(), choose); }
   hasPassword() { return !!this.session?.user.identities?.some((i) => i.provider === 'email'); }
   async deleteAccount(password: string) {
     const u = this.session?.user;
@@ -269,7 +263,7 @@ export class SupabaseAuth implements Auth {
     // Întâi local și sincron: chiar dacă închizi aplicația acum sau n-ai net, la redeschidere nu mai ești autentificat.
     const s = this.session, google = googleAccess;
     if (s) gone.add(sidOf(s.access_token) || s.access_token);
-    this.session = null; setGoogle(null); setRemember(false); sessionStorage.removeItem(EXPECT);
+    this.session = null; setGoogle(null); setRemember(false); forgetGoogle(); localStorage.removeItem('kairos.gcal');
     for (const st of [localStorage, sessionStorage]) for (const k of Object.keys(st)) if (k.startsWith('sb-')) st.removeItem(k);
     // Apoi serverul, cu tokenurile de dinainte: oricât întârzie, nu atinge o sesiune nouă.
     const post = (url: string, init: RequestInit) => fetch(url, { ...init, keepalive: true, signal: AbortSignal.timeout(5000) }).catch(() => null);

@@ -53,8 +53,8 @@ Serverul de email inclus în Supabase trimite doar câteva mesaje pe oră și do
 
 ## 6. Google (login + Calendar), opțional
 1. În Google Cloud Console, creează un proiect.
-2. Configurează **OAuth consent screen**: tipul External, în modul Testing; adaugă-ți contul la *Test users*; scope `calendar.readonly`.
-3. **Credentials → OAuth client ID → Web application**, cu *Authorized redirect URI* `https://<proiect>.supabase.co/auth/v1/callback`.
+2. Configurează **OAuth consent screen**: tipul External; în **Branding** pune pagina aplicației, `/confidentialitate` și `/termeni`; scope `calendar.readonly`; apoi **Audience → Publish app**. Fără verificarea Google apare un avertisment, iar limita e de 100 de conturi. În modul Testing intră doar cei de la *Test users*.
+3. **Credentials → OAuth client ID → Web application**, cu *Authorized redirect URI* `https://<proiect>.supabase.co/auth/v1/callback` (login), `https://<aplicația>/` și `http://localhost:5173/` (calendar). Client ID-ul se pune și în `src/lib/google.ts`.
 4. În Supabase, **Authentication → Providers → Google**: lipește Client ID și Client Secret, apoi pornește providerul.
 
 ## Securitate, pe scurt

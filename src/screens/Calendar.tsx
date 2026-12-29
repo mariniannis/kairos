@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon, I, Tick, useNow, useToast } from '../components/ui';
 import type { Task, Tier } from '../lib/store';
-import { auth, hadGoogle } from '../lib/auth';
-import { useGoogleReady } from '../components/useGoogleReady';
+import { auth, hadGoogle, rememberGoogle } from '../lib/auth';
 import { TaskSheet } from './Azi';
 import { cap, dayOf, hm, leftText, MO, WD } from '../domain/time';
 import { TIER_NAME } from '../domain/tasks';
@@ -27,7 +26,8 @@ function useGoogleEvents(from: number, to: number) {
       .then(async (r) => {
         if (r.status === 401 || r.status === 403) { fail('expired'); return; } // accesul Google ține o oră
         if (!r.ok) { fail('error'); return; }
-        const j = await r.json() as { items?: { id: string; summary?: string; start?: When; end?: When }[] };
+        const j = await r.json() as { summary?: string; items?: { id: string; summary?: string; start?: When; end?: When }[] };
+        if (!ctl.signal.aborted) rememberGoogle(j.summary ?? ''); // numele calendarului principal e adresa contului
         setGot({ token, state: 'on', events: (j.items ?? []).map((e) => ({ id: e.id, title: e.summary ?? '(fără titlu)', allDay: !e.start?.dateTime, start: at(e.start), end: at(e.end ?? e.start) })) });
       })
       .catch(() => { if (!ctl.signal.aborted) fail('error'); });
@@ -45,7 +45,7 @@ const onTall = (f: () => void) => { const m = matchMedia(TALL); m.addEventListen
 export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: (f: (t: Task[]) => Task[]) => void; onDay: (d: Date | null) => void }) {
   const now = useNow(60000);
   const toast = useToast();
-  const canGoogle = useGoogleReady();
+  const link = (choose: boolean) => void auth.connectGoogle(choose).catch(() => toast({ text: 'Nu am putut deschide Google' }));
   const lines = useSyncExternalStore(onTall, isTall) ? 3 : 2; // câte titluri încap într-o zi, pe PC
   const today = new Date(now);
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -140,11 +140,13 @@ export function Calendar({ tasks, setTasks, onDay }: { tasks: Task[]; setTasks: 
         </div>
       </div>
 
-      {canGoogle && (google === 'none' || google === 'expired') && (
-        <button type="button" className="chip press" style={{ alignSelf: 'flex-start' }} onClick={() => void auth.connectGoogle().catch(() => toast({ text: 'Nu am putut deschide Google' }))}><Icon d={I.cal} size={16} />{google === 'expired' ? 'Reconectează Google Calendar' : 'Conectează Google Calendar'}</button>
+      {google !== 'off' && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {google === 'error' && <button type="button" className="chip press" onClick={retry}><Icon d={I.cal} size={16} />Google nu răspunde. Reîncearcă</button>}
+          {(google === 'none' || google === 'expired') && <button type="button" className="chip press" onClick={() => link(false)}><Icon d={I.cal} size={16} />{google === 'expired' ? 'Reconectează Google Calendar' : 'Conectează Google Calendar'}</button>}
+          {google !== 'none' && <button type="button" className="chip press" onClick={() => link(true)}>Alt cont Google</button>}
+        </div>
       )}
-
-      {google === 'error' && <button type="button" className="chip press" style={{ alignSelf: 'flex-start' }} onClick={retry}><Icon d={I.cal} size={16} />Google nu răspunde. Reîncearcă</button>}
 
       </div><div>
       <section aria-label="Agenda zilei" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

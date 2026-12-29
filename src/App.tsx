@@ -6,7 +6,7 @@ import { Boundary } from './components/Boundary';
 import { Kai } from './components/Kai';
 import { requestPersistence } from './lib/db';
 import { TermsGate } from './components/TermsGate';
-import { auth, AuthError, TERMS, tookOtherAccount, type AuthUser } from './lib/auth';
+import { auth, AuthError, TERMS, googleRefused, type AuthUser } from './lib/auth';
 import { deviceKey, eraseLocalTraces } from './lib/crypto/device';
 import { Store, EMPTY, KEYS, IntegrityError, StaleError, type AppData, type Task, type Kai as KaiData, type Money, type Food } from './lib/store';
 import type { LearnState } from './domain/spanish';
@@ -151,7 +151,7 @@ export default function App() {
   useEffect(() => {
     const off = auth.onRecovery(() => { setRecovery(true); setPhase('auth'); });
     void auth.current().then((u) => {
-      if (tookOtherAccount()) toastAnywhere({ text: 'Ai ales alt cont Google. Intră din nou în contul tău.', ms: 10000 });
+      if (googleRefused()) toastAnywhere({ text: 'Calendarul Google nu a fost legat', ms: 6000 });
       return u && !auth.isRecovering() ? open(u) : setPhase('auth');
     });
     return off;
